@@ -2,7 +2,7 @@
 
 **Play it: https://david-shortman.github.io/pantheon-games/** (best in Chrome on a computer; the first chess move waits for a 96 MB engine download)
 
-Party minigame hub. SPIN lets a 3D wheel pick the game, or pick one with the buttons below it. Ready starts it.
+Party minigame hub. SPIN lets a 3D wheel pick the game, or pick one with the buttons below it. Then choose Easy, Medium or Hard: Medium starts by itself after 10 seconds (`AUTO` in src/main.js).
 
     npm install   # first time only
     npm start     # opens http://localhost:5199, works offline

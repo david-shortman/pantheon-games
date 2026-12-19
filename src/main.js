@@ -1,6 +1,6 @@
 import '@fontsource/cinzel/700.css';import '@fontsource/cinzel/900.css';import '@fontsource/alegreya-sans/500.css';import '@fontsource/alegreya-sans/700.css';import './style.css';
 import * as THREE from 'three';import {Chess} from 'chess.js';
-import {Arena,marbleTexture} from './arena.js';import {PieceFactory,GODS} from './pieces.js';import {FX,ease} from './fx.js';import {Sound} from './audio.js';import {Engine} from './engine.js';import {Wheel,GAMES} from './wheel.js';import {Run} from './sisyphus.js';import {Arcade} from './arcade.js';import {Portal} from './portal.js';import {Pad} from './pad.js';import positions from './positions.json';
+import {Arena,marbleTexture} from './arena.js';import {PieceFactory,GODS} from './pieces.js';import {FX,ease} from './fx.js';import {Sound} from './audio.js';import {Engine} from './engine.js';import {Wheel,GAMES} from './wheel.js';import {Run} from './sisyphus.js';import {Arcade} from './arcade.js';import {Portal} from './portal.js';import {Pad,DIR} from './pad.js';import positions from './positions.json';
 const $=s=>document.querySelector(s),store={get:(k,d)=>{try{return JSON.parse(localStorage['gods.'+k])??d}catch{return d}},set:(k,v)=>{localStorage['gods.'+k]=JSON.stringify(v)}};
 await Promise.all(['700 40px Cinzel','900 40px Cinzel'].map(f=>document.fonts.load(f)));
 const LIMITS=[60,120,180,180]; // seconds on the clock for mate in 1, 2, 3, 4
@@ -64,11 +64,19 @@ async function perform(m){
   await fx.wait(victim?430:170)}
 
 /* ---------- flow ---------- */
-const ODDS=[.42,.42,.11,.05]; // chance of mate in 1, 2, 3, 4
-function pick(){const seen=new Set(store.get('seen',[]));let x=Math.random(),tier=1;while(tier<4&&(x-=ODDS[tier-1])>=0)tier++;
+const ODDS={easy:[1,0,0,0],medium:[.42,.42,.11,.05],hard:[0,0,.5,.5]}; // chance of mate in 1, 2, 3, 4
+const SKILL={easy:4,medium:20,hard:20}; // Stockfish skill, 20 is full strength
+function pick(level='medium'){const seen=new Set(store.get('seen',[]));let x=Math.random(),tier=1;while(tier<4&&(x-=ODDS[level][tier-1])>=0)tier++;
   const pool=positions.filter(p=>p.tier===tier);let fresh=pool.filter(p=>!seen.has(p.name));if(!fresh.length){pool.forEach(p=>seen.delete(p.name));fresh=pool}
   const p=fresh[Math.random()*fresh.length|0];seen.add(p.name);store.set('seen',[...seen]);return p}
-const panel=id=>{for(const p of['hub','ready','end'])$('#'+p).classList.toggle('hide',p!==id);if(id)setTimeout(()=>{const p=$('#'+id);if(!p.classList.contains('hide'))p.querySelector('button').focus({preventScroll:true})},80)}; // a panel cannot take focus until its fade has begun
+/* difficulty: Medium is lit and starts by itself; whichever one is lit when the time runs out is the one that starts */
+const AUTO=10,LEVELS=['easy','medium','hard'],cap=s=>s[0].toUpperCase()+s.slice(1);let lit='medium',autoAt=0;
+for(const l of LEVELS){const b=document.createElement('button');b.dataset.level=l;b.append(Object.assign(document.createElement('b'),{textContent:cap(l)}),document.createElement('span'));b.onclick=()=>startLevel(l);b.onfocus=()=>light(l);b.onpointerenter=()=>b.focus({preventScroll:true});$('#levels').append(b)}
+function light(l){lit=l;for(const b of $('#levels').children){b.classList.toggle('on',b.dataset.level===l);b.setAttribute('aria-pressed',b.dataset.level===l)}}
+function offer(notes){light('medium');[...$('#levels').children].forEach((b,i)=>b.lastChild.textContent=notes[i]);$('#auto').textContent=''}
+function startLevel(l){if(S.phase!=='ready'||!autoAt)return;autoAt=0;snd.play('select');const go=S.start;panel(null);go(l)}
+A.tickers.add(()=>{if(!autoAt||S.phase!=='ready')return;const s=Math.ceil((autoAt-A.now())/1000);if(s<=0)return startLevel(lit);const t=`${cap(lit)} starts in ${s}`,e=$('#auto');if(e.textContent!==t){if(s<=3&&!e.textContent.endsWith(' '+s))snd.play('tick');e.textContent=t}});
+const panel=id=>{for(const p of['hub','ready','end'])$('#'+p).classList.toggle('hide',p!==id);if(id)setTimeout(()=>{const p=$('#'+id);if(!p.classList.contains('hide'))(p.querySelector('.on')??p.querySelector('button')).focus({preventScroll:true})},80);if(id==='ready')autoAt=A.now()+AUTO*1000;else autoAt=0}; // a panel cannot take focus until its fade has begun
 /* 1. hub: one button */
 function hub(){const was=S.phase,far=run.phase!=='off';portal.close();run.stop();const up=arcade.stop();if(far){A.camPos.set(0,1.1,3.4);A.camLook.set(0,3.4,-9);fx.ring(V(0,.06,0),0x7fc0ff,4.5,900);snd.play('whoosh')} // climb back out of the dais
   document.body.classList.remove('over');S={id:S.id+1,phase:'hub'};engine.stop();$('#promo').close();hud(false);showHover(null);clear();$('#whisper').classList.remove('on');snd.level=0;snd.crowd(.2);A.hypeTarget=.2;was==='hub'?wheel.show(true):wheel.rise(up?420:120);panel('hub');cam(CAM.hub,1600)}
@@ -79,24 +87,24 @@ async function challenge(pick){if(S.phase!=='hub')return;snd.start();const id=S.
   await fx.wait(pick?350:1100);if(id!==S.id)return;if(game.id==='run')return runPortal();wheel.sink();A.hypeTarget=.3;snd.crowd(.3); // one unbroken shot: the wheel drops away and the next thing is simply there
   games[game.id](true)}
 /* 3. ready gate: the board stays empty so nobody gets to think early */
-function chessGate(){const pos=pick();S={id:S.id+1,phase:'ready',pos};$('#ready h1').textContent='Athena’s Gambit';$('#ready .lede').textContent=`${pos.name}: ${goal(pos.tier).toLowerCase()}. You are the white pieces.`;snd.play('horn');cam(CAM.gate,2600).then(()=>{});setTimeout(()=>S.phase==='ready'&&panel('ready'),2100)}
+function chessGate(){S={id:S.id+1,phase:'ready',start:l=>begin(pick(l),l)};offer(['Mate in 1','Mostly mate in 1 or 2','Mate in 3 or 4']);$('#ready h1').textContent='Athena’s Gambit';$('#ready .lede').textContent='Checkmate Athena before your clock runs out. You are the white pieces.';snd.play('horn');cam(CAM.gate,2600).then(()=>{});setTimeout(()=>S.phase==='ready'&&panel('ready'),2100)}
 /* Sisyphus lives on the far side of a hole in the dais */
 async function runPortal(){const id=S.id;A.hypeTarget=.6;run.gate(true);await portal.enter({scene:run.scene,eye:run.eye,look:run.look,wheel,cam,swap:()=>run.show()});if(id!==S.id)return;A.trauma=.45;snd.play('slam',.5);runReady()}
 function runGate(){run.gate();runReady()}
-function runReady(){S={id:S.id+1,phase:'ready',start:startRun};$('#ready h1').textContent='Meet Sisyphus';$('#ready .lede').textContent='You came to watch him push. Survive the next 30 seconds. Left and right to dodge, up to jump, down to duck.';A.hypeTarget=.3;snd.play('horn');setTimeout(()=>S.start===startRun&&S.phase==='ready'&&panel('ready'),700)}
-function startRun(){snd.start();S={id:S.id+1,phase:'run'};panel(null);$('#pname').textContent='Tourist';$('#goal').textContent='Stay ahead of the boulder';$('#foeline').textContent='Cheating';S.left=30;clock();run.begin()}
+function runReady(){S={id:S.id+1,phase:'ready',start:startRun};offer(['A gentle jog','A proper run','Pure panic']);$('#ready h1').textContent='Meet Sisyphus';$('#ready .lede').textContent='You came to watch him push. Survive the next 30 seconds. Left and right to dodge, up to jump, down to duck.';A.hypeTarget=.3;snd.play('horn');setTimeout(()=>S.start===startRun&&S.phase==='ready'&&panel('ready'),700)}
+function startRun(l='medium'){snd.start();S={id:S.id+1,phase:'run',level:l};run.setLevel(l);panel(null);$('#pname').textContent='Tourist';$('#goal').textContent='Stay ahead of the boulder';$('#foeline').textContent='Cheating';S.left=30;clock();run.begin()}
 const alive=()=>S.phase==='run';
 const run=new Run(A,fx,snd,{call,whisper,flash,hud:on=>$('#hud').classList.toggle('hide',!on),start(){$('#hud').classList.remove('hide')},danger:d=>{$('#heat').style.opacity=d>.02?Math.min(1,d*1.1):''},
-  clock(s){S.left=s;const c=$('#clock');c.textContent=fmt(s);c.className=s<=5?'low':''},end(a,b){if(!alive())return;S.phase='over';$('#end h1').textContent=a;$('#end .lede').textContent=b;panel('end')}});
-const arcade=new Arcade(A,fx,snd,marbleTexture(),{cam,end(a,b){if(S.phase!=='mino')return;S.phase='over';$('#end h1').textContent=a;$('#end .lede').textContent=b;panel('end');cam(arcade.view.end,2200)}});
-function minoGate(drop){S={id:S.id+1,phase:'ready',start:startMino};$('#ready h1').textContent='Minotaur';$('#ready .lede').textContent='Eat every lost soul in 45 seconds. Dodge the slingers, or drink a potion and trample them.';cam(arcade.view.gate,1900);fx.wait(drop?520:0).then(()=>{if(S.start!==startMino||S.phase!=='ready')return;arcade.gate(drop);fx.wait(drop?1750:1500).then(()=>S.phase==='ready'&&S.start===startMino&&panel('ready'))})}
-function startMino(){snd.start();S={id:S.id+1,phase:'mino'};panel(null);snd.level=0;snd.crowd(.15);A.hypeTarget=.3;arcade.begin()}
+  clock(s){S.left=s;const c=$('#clock');c.textContent=fmt(s);c.className=s<=5?'low':''},end(a,b){if(!alive())return;S.phase='over';$('#end h1').textContent=a;$('#end .lede').textContent=`${b} ${cap(S.level)} level.`;panel('end')}});
+const arcade=new Arcade(A,fx,snd,marbleTexture(),{cam,end(a,b){if(S.phase!=='mino')return;S.phase='over';$('#end h1').textContent=a;$('#end .lede').textContent=`${b} ${cap(S.level)} level.`;panel('end');cam(arcade.view.end,2200)}});
+function minoGate(drop){S={id:S.id+1,phase:'ready',start:startMino};offer(['Slow slingers','Hungry work','Fast slingers']);$('#ready h1').textContent='Minotaur';$('#ready .lede').textContent='Eat every lost soul in 45 seconds. Dodge the slingers, or drink a potion and trample them.';cam(arcade.view.gate,1900);fx.wait(drop?520:0).then(()=>{if(S.start!==startMino||S.phase!=='ready')return;arcade.gate(drop);fx.wait(drop?1750:1500).then(()=>S.phase==='ready'&&S.start===startMino&&panel('ready'))})}
+function startMino(l='medium'){snd.start();S={id:S.id+1,phase:'mino',level:l};arcade.game.setLevel(l);panel(null);snd.level=0;snd.crowd(.15);A.hypeTarget=.3;arcade.begin()}
 addEventListener('resize',()=>S.phase==='mino'&&arcade.phase==='play'&&cam(arcade.view.play,300));
 const portal=new Portal(A,fx,snd);setTimeout(()=>portal.warm(run.scene),1500);
 const games={chess:chessGate,run:runGate,mino:minoGate};
 /* 4. play */
-async function begin(pos){
-  snd.start();engine.stop();const id=S.id+1;S={id,pos,phase:'intro',g:new Chess(pos.fen),left:LIMITS[pos.tier-1],mate:pos.tier,sel:null,moves:0};
+async function begin(pos,level='medium'){
+  snd.start();engine.stop();engine.skill(SKILL[level]);const id=S.id+1;S={id,pos,level,phase:'intro',g:new Chess(pos.fen),left:LIMITS[pos.tier-1],mate:pos.tier,sel:null,moves:0};
   document.body.classList.remove('over');wheel.show(false);panel(null);hud(false);$('#pname').textContent=pos.name;$('#goal').textContent=goal(pos.tier);$('#foeline').textContent='Waiting for your move';favor({type:'mate',v:pos.tier});clock();
   A.hypeTarget=.35;snd.level=0;snd.crowd(.35);snd.play('intro');cam(CAM.low,1300);
   await setup(pos.fen);if(id!==S.id)return;
@@ -135,7 +143,7 @@ async function finish(kind){
     else call(kind==='stalemate'?'Stalemate':'Draw','#8a8aa8')}
   await fx.wait(2400);if(id!==S.id)return;orbit(V(0,3.4,0),11,3.6,.11);
   const n=S.moves,T={win:['Athena concedes',`Checkmate in ${n} ${n===1?'move':'moves'}, with ${fmt(S.left)} left on the clock.`],mate:['Outwitted','Athena found checkmate first.'],time:['Class dismissed','Your time ran out.'],yield:['You yield','The crowd has seen enough.'],stalemate:['Stalemate','Athena has no legal move but is not in check, so nobody wins.'],draw:['A bloodless draw','Neither side can win from here. The crowd wanted a checkmate.']}[kind];
-  $('#end h1').textContent=T[0];$('#end .lede').textContent=T[1];panel('end')}
+  $('#end h1').textContent=T[0];$('#end .lede').textContent=`${T[1]} ${cap(S.level)} level.`;panel('end')}
 /* ---------- input ---------- */
 const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();let down=null,hov=null;
 function squareAt(e){mouse.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);ray.setFromCamera(mouse,A.camera);
@@ -168,8 +176,8 @@ function carryOn(){if(A.frozen==null)return;A.pause(false);snd.c?.resume()}
 quit.addEventListener('close',carryOn);$('#stayBtn').onclick=()=>quit.close();$('#leaveBtn').onclick=()=>{quit.close();carryOn();hub()};
 // browsers that keep Esc for leaving full screen still get the question
 document.addEventListener('fullscreenchange',()=>{if(document.fullscreenElement)return;if(!byKey)askLeave();byKey=false});
-addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||e.repeat||quit.open)return;if(e.key==='Escape'&&!$('#promo').open){e.preventDefault();return askLeave()}keys[e.key]?.()});
-$('#spinBtn').onclick=()=>challenge();for(const g of GAMES){const b=document.createElement('button');b.textContent=g.title??g.name;b.onclick=()=>challenge(g);$('#picks').append(b)}$('#readyBtn').onclick=()=>S.phase==='ready'&&(S.start?S.start():begin(S.pos));$('#hubBtn').onclick=hub;
+addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||e.repeat||quit.open)return;if(e.key==='Escape'&&!$('#promo').open){e.preventDefault();return askLeave()}const d=DIR[{ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'}[e.key]],m=d&&e.isTrusted&&pad.on.menu();if(m){e.preventDefault();return pad.move(m,d)}keys[e.key]?.()});
+$('#spinBtn').onclick=()=>challenge();for(const g of GAMES){const b=document.createElement('button');b.textContent=g.title??g.name;b.onclick=()=>challenge(g);$('#picks').append(b)}$('#hubBtn').onclick=hub;
 /* the restless dead: cheers while your mate is alive, mostly boos and hisses once you have lost it */
 let heckle=A.now()+9000;A.tickers.add(()=>{const n=A.now();if(n<heckle)return;heckle=n+6000+Math.random()*8000;if(!['you','foe'].includes(S.phase))return;
   const r=Math.random(),v=.35+Math.random()*.3;if(r<(S.mate?.6:.15)){snd.play('eerieCheer',v);A.hype.value=Math.max(A.hype.value,.6)}else snd.play(Math.random()<.5?'boo':'hissing',v)});
@@ -190,11 +198,21 @@ const board={
   cancel(){if(S.phase==='you'&&S.sel){cur=S.sel;select(null)}},
   // shoulder buttons hop between the pieces that can move, or between a chosen piece's moves
   cycle(n){if(S.phase!=='you')return;const l=(S.sel?[...S.legal]:[...new Set(S.g.moves({verbose:true}).map(m=>m.from))]).sort((a,b)=>a[0].localeCompare(b[0])||a[1]-b[1]);if(!l.length)return;const i=l.indexOf(cur);cur=l[((i<0?(n>0?-1:0):i)+n+l.length)%l.length];snd.play('hover')}};
-const pad=new Pad({board:()=>['you','foe','busy','intro'].includes(S.phase)&&A.frozen==null?board:null,tick:()=>snd.play('hover'),leave:askLeave,
+let pad;pad=new Pad({board:()=>['you','foe','busy','intro'].includes(S.phase)&&A.frozen==null?board:null,tick:()=>snd.play('hover'),leave:askLeave,
   menu:()=>open(quit)||open($('#promo'))||['hub','ready','end'].map(i=>$('#'+i)).find(p=>!p.classList.contains('hide'))||null,
   back(m){if(m===quit)quit.close();else if(m.id==='promo'){m.dispatchEvent(new Event('cancel'));m.close()}else if(m.id!=='hub')askLeave()},
-  used(v){arcade.game.pad=v;if(v){snd.start();if(S.phase==='hub'&&!$('#hub').contains(document.activeElement))$('#spinBtn').focus();if(snd.c.state!=='running')setTimeout(()=>snd.c.state!=='running'&&!A.frozen&&(()=>{const w=$('#whisper');w.classList.add('high');whisper('Click the page once to turn the sound on',5000);setTimeout(()=>w.classList.remove('high'),5500)})(),600)}else{showHover(null);$('#tip').classList.remove('on')}}});
+  used(v){arcade.game.pad=v;run.names=v?pad?.names:null;if(v){snd.start();if(S.phase==='hub'&&!$('#hub').contains(document.activeElement))$('#spinBtn').focus();if(snd.c.state!=='running')setTimeout(()=>snd.c.state!=='running'&&!A.frozen&&(()=>{const w=$('#whisper');w.classList.add('high');whisper('Click the page once to turn the sound on',5000);setTimeout(()=>w.classList.remove('high'),5500)})(),600)}else{showHover(null);$('#tip').classList.remove('on')}}});
+/* the controls that matter right now, in the words of whatever is in the player's hands */
+const keyBar=$('#keys');let shown='';
+function hints(){const n=pad.names,P=pad.active,m=pad.on.menu(),h=[],dlg=open(quit)||open($('#promo'));
+  if(m){if(m.id!=='end')h.push([P?'✥':'← →','Move']);h.push([P?n.a:'Enter',m.id==='end'?'Done':'Select','a']);if(m.id==='quit')h.push([P?n.b:'Esc','Keep playing']);else if(m.id==='promo')h.push([P?n.b:'Esc','Cancel']);else if(m.id==='ready')h.push([P?n.b:'Esc','Leave'])}
+  else if(S.phase==='run'){h.push(...(P?[['◀ ▶','Dodge'],[n.a,'Jump','a'],[n.b,'Duck']]:[['← →','Dodge'],['↑','Jump'],['↓','Duck']]),[P?n.plus:'Esc','Pause'])}
+  else if(S.phase==='mino')h.push([P?'✥':'← ↑ ↓ →','Move'],[P?n.plus:'Esc','Pause']);
+  else if(['you','foe','busy'].includes(S.phase)){if(P)h.push(['✥','Move'],[n.a,S.sel?'Place':'Pick up','a'],...(S.sel?[[n.b,'Put down']]:[]),[`${n.l} ${n.r}`,S.sel?'Next move':'Next piece'],[n.plus,'Pause']);else h.push(['Click','a piece, then a square'],['Esc','Pause'])}
+  const k=JSON.stringify(h)+(dlg?dlg.id:'');if(k===shown)return;shown=k;(dlg||document.body).append(keyBar); // an open dialog covers the page, so the bar moves inside it
+  keyBar.replaceChildren(...h.map(([a,b,c])=>{const s=document.createElement('span');const e=document.createElement('kbd');e.textContent=a;if(c)e.className=c;s.append(e,b);return s}))}
+pad.on.hints=hints;
 let padOn=false;A.tickers.add(()=>{const v=pad.active&&S.phase==='you';if(v){showHover(cur,own(cur)||!!S.sel&&S.legal.has(cur));hov=cur;const p=men.get(cur),tip=$('#tip');if(p){const[a,b]=GODS[p.userData.c][p.userData.t];tip.innerHTML=`<b>${a}</b> ${b}`}tip.classList.toggle('on',!!p)}else if(padOn){showHover(null);$('#tip').classList.remove('on')}padOn=v});
 engine.ready.then(()=>{if(!engine.full)console.warn('Lite engine in use: run through npm start for full strength')});
 A.camPos.set(0,7,21);hub();cam(CAM.hub,3000,ease.out);
-if(import.meta.env.DEV)window.__g={get S(){return S},play,begin,positions,engine,A,fx,men,hub,challenge,cam,CAM,wheel,snd,finish,pick,overtime,run,games,arcade,portal,pad,get cur(){return cur}};
+if(import.meta.env.DEV)window.__g={get S(){return S},play,begin,positions,engine,A,fx,men,hub,challenge,cam,CAM,wheel,snd,finish,pick,overtime,run,games,arcade,portal,pad,startLevel,get cur(){return cur}};

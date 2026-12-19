@@ -33,5 +33,7 @@ export class Engine{
     };
     return this.chain=this.chain.catch(()=>{}).then(run);
   }
+  /** 0 to 20; takes effect from the next search. */
+  skill(v){this.chain=this.chain.catch(()=>{}).then(()=>this.ready).then(()=>this.w.postMessage('setoption name Skill Level value '+v))}
   stop(){this.w?.postMessage('stop')}
 }

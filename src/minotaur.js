@@ -4,7 +4,8 @@ export const W=288,HT=200,TIME=45;
 const T=16,OX=8,OY=20,C=17,ROWS=11,rnd=(a=1,b=0)=>b+Math.random()*(a-b),pickOf=a=>a[Math.random()*a.length|0];
 const MAP=['#################','#.......#.......#','#A##.##.#.##.##A#','#...............#','#.###.##-##.###.#','......#HHH#......','#.###.#####.###.#','#.......M.......#','#A##.##.#.##.##A#','#...............#','#################'],MID=8,HOME=5,DOOR=3; // middle column, the heroes' cell, and the corridor outside it
 /** Difficulty, all in one place: tiles per second, seconds, and how long heroes hold back. */
-export const TUNE={speed:5.7,hunt:3.95,giga:7.5,rest:3.5,waits:[0,3,8,14],crowd:32};
+export const LEVELS={easy:{speed:5.9,hunt:3.1,giga:9,rest:5,waits:[1,6,13,21],crowd:26},medium:{speed:5.7,hunt:3.95,giga:7.5,rest:3.5,waits:[0,3,8,14],crowd:32},hard:{speed:5.7,hunt:4.75,giga:5.5,rest:2,waits:[0,1.5,4,7],crowd:36}};
+export const TUNE={...LEVELS.medium};
 const TORCH=[[3,0],[13,0],[3,4],[13,4],[8,6],[5,8],[11,8]]; // set into wall fronts
 const READ=5; // seconds the instructions stay up before GO!
 const DIRS=[[0,-1],[-1,0],[0,1],[1,0]],wrap=c=>(c+C)%C,at=(c,r)=>MAP[r]?.[wrap(c)]??'#',open=(c,r,gate)=>{const k=at(c,r);return k!=='#'&&(gate||k!=='-'&&k!=='H')};
@@ -44,6 +45,7 @@ export class Minotaur{
   /* ---------- state ---------- */
   reset(){this.food=new Set();this.potions=new Map();const spots=[];MAP.forEach((row,r)=>[...row].forEach((k,c)=>{if(k==='.'&&Math.hypot(c-MID,r-7)>2.5)spots.push([c,r]);if(k==='A')this.potions.set(c+','+r,{c,r})}));for(const[c,r]of spots.sort(()=>Math.random()-.5).slice(0,TUNE.crowd))this.food.add({c,r,dx:0,dy:0,p:0,s:pickOf(SOULS),ph:rnd(6),rest:rnd(2.5),go:0,q:rnd(6)});this.total=this.food.size;this.lives=3;this.left=TIME;this.bits=[];this.pops=[];this.place()}
   place(){this.m={c:MID,r:7,dx:0,dy:0,p:0,face:'down',want:null,chew:0};this.rage=0;this.hold=0;this.wave=0;this.heroes=HEROES.map((s,i)=>({s,i,c:MID+[0,0,-1,1][i],r:i?HOME:DOOR,dx:0,dy:0,p:0,state:i?'wait':'hunt',wait:TUNE.waits[i]}))}
+  setLevel(l){Object.assign(TUNE,LEVELS[l])}
   start(){this.reset();this.go('ready')}
   isOpen=(c,r)=>open(c,r);
   go(m){this.mode=m;this.mt=0}

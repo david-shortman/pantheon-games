@@ -5,9 +5,10 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {Hero,pancake,boulder,hand,goat,spear,root,wings,rock,paint,limb,mesh} from './sisyphus-cast.js';
 import {ease} from './fx.js';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),rnd=(a=1,b=0)=>b+Math.random()*(a-b),clamp=THREE.MathUtils.clamp,lerp=THREE.MathUtils.lerp,smooth=THREE.MathUtils.smoothstep,pickOf=a=>a[Math.random()*a.length|0];
-const FORGIVE=15; // two hits within this many seconds and you are flat
+/** pace: running speed; gap: time between obstacles; mix: how early the tricky ones appear; forgive: two hits within this many seconds and you are flat. */
+const LEVELS={easy:{pace:.86,gap:1.32,mix:-.25,forgive:7},medium:{pace:1,gap:1,mix:0,forgive:15},hard:{pace:1.16,gap:.87,mix:.22,forgive:30}};let L_=LEVELS.medium;
 const TIME=30,LANE=2.2,R=2.3,L=60,TOP=9,PITCH=.225,G=27,JUMP=8.5; // seconds, lane width, boulder radius, tile length, summit edge, slope, gravity, jump speed
-const dist=t=>13*t+.15*t*t,speedAt=t=>13+.3*t;
+const dist=t=>L_.pace*(13*t+.15*t*t),speedAt=t=>L_.pace*(13+.3*t);
 const ground=(x,z)=>{const a=Math.abs(x),k=Math.PI*2/L,n=Math.sin(z*k*5+x*.9)*.5+Math.sin(z*k*9-x*1.7)*.3+Math.sin(z*k*2+x*.4)*.6;return a<3.9?.03*n*smooth(a,2.8,3.9):smooth(a,3.9,6.4)*(1.5+n*.8)-smooth(a,8.5,20)*(13+n*2)};
 
 export class Run{
@@ -57,13 +58,14 @@ export class Run{
   spark(p,n,col,o){this.fx.burst(this.world(p.clone()),n,col,o)}
 
   /* ---------- course ---------- */
+  setLevel(l){L_=LEVELS[l]}
   course(){const out=[],add=(t,type,lane)=>out.push({t,d:dist(t),type,lane,on:false}),L3=[-1,0,1],shuf=a=>[...a].sort(()=>Math.random()-.5);let t=2.5,last='';
     // the first three each teach one answer
     for(const k of shuf(['spear','root','owl'])){if(k==='spear')add(t,k,0);else L3.forEach(l=>add(t,k,l));out.at(-1).teach=k;t+=1.75}
-    while(t<TIME-.75){const p=t/TIME,[a,b,c]=shuf(L3);const deck=['s1','g1','root','owl',...(p>.25?['s2','g2','root','owl']:[]),...(p>.42?['s2r','so','gr','s2']:[]),...(p>.6?['mix','s2r','s2o']:[])].filter(k=>k!==last),k=last=pickOf(deck);
+    while(t<TIME-.75){const p=clamp(t/TIME+L_.mix,0,1),[a,b,c]=shuf(L3);const deck=['s1','g1','root','owl',...(p>.25?['s2','g2','root','owl']:[]),...(p>.42?['s2r','so','gr','s2']:[]),...(p>.6?['mix','s2r','s2o']:[])].filter(k=>k!==last),k=last=pickOf(deck);
       ({s1:()=>{add(t,'spear',a);if(p>.2)add(t+.22,'spear',b)},g1:()=>add(t,'goat',a),root:()=>L3.forEach(l=>add(t,'root',l)),owl:()=>L3.forEach(l=>add(t,'owl',l)),s2:()=>{add(t,'spear',a);add(t,'spear',b)},g2:()=>{add(t,'goat',a);add(t,'spear',b)},
         s2r:()=>{add(t,'spear',a);add(t,'spear',b);add(t,'root',c)},s2o:()=>{add(t,'spear',a);add(t,'goat',b);add(t,'owl',c)},so:()=>{add(t,'spear',a);add(t,'owl',b);add(t,'owl',c)},gr:()=>{add(t,'goat',a);add(t,'root',b);add(t,'root',c)},mix:()=>{add(t,'root',a);add(t,'owl',b);add(t,'spear',c)}})[k]();
-      t+=t>TIME-6?.8:lerp(1.42,.9,p)}
+      t+=(t>TIME-6?.8:lerp(1.42,.9,clamp(t/TIME,0,1)))*L_.gap}
     return out}
   spawn(o){const m=o.m=o.type==='spear'?spear():o.type==='root'?root():o.type==='goat'?goat():this.A.academy.makeOwl();o.x=o.lane*LANE;o.on=true;m.visible=false;
     if(o.type==='owl'){wings(m);m.scale.setScalar(1.35);o.side=rnd(1,-1)}if(o.type==='goat'){m.rotation.y=Math.random()<.5?rnd(.5,-.5):Math.PI+rnd(.5,-.5);m.scale.setScalar(1.15)}
@@ -78,7 +80,7 @@ export class Run{
       else if(o.type==='root'){const k=clamp((1.75-left)/.22,0,1);m.visible=k>0;m.position.set(o.x,0,z);m.scale.set(1,k*(1+.35*Math.sin(Math.min(1,k)*Math.PI)),1);if(k>0&&!o.hit){o.hit=1;this.puff(o.x,.1,z,5,{up:2});if(o.lane===0||!this.list.some(q=>q.t===o.t&&q.type==='root'&&q.lane===0))this.snd.play('crack')}}
       else if(o.type==='owl'){const k=smooth(left,.25,2.2);m.visible=left<2.6;m.position.set(o.x+o.side*k*5,1.32+k*k*9+Math.sin(T*9+o.lane)*.04,z*(1+.55*k)-k*4);m.rotation.set(.15,0,-o.side*k*.5);m.userData.wings.forEach((w,i)=>w.rotation.z=(i?1:-1)*(.15+.65*Math.sin(T*(k>.15?17:5)+o.lane)));if(left<1.5&&!o.hit){o.hit=1;if(o.lane===0||Math.random()<.4)this.snd.play('screech')}}
       else{m.visible=true;m.position.set(o.x,0,z);m.userData.head.rotation.z=Math.sin(T*2.2+o.d)*.14;m.userData.head.rotation.y=Math.sin(T*.9+o.d)*.5;if(left<1.6&&!o.hit){o.hit=1;this.snd.play('bleat',.5)}}
-      if(o.teach&&left<1.5&&!o.told){o.told=1;this.ui.whisper({spear:'← →  Dodge!',root:'↑  Jump!',owl:'↓  Duck!'}[o.teach],1400)}
+      if(o.teach&&left<1.5&&!o.told){o.told=1;const n=this.names;this.ui.whisper({spear:n?'◀ ▶  Dodge!':'← →  Dodge!',root:(n?n.a:'↑')+'  Jump!',owl:(n?n.b:'↓')+'  Duck!'}[o.teach],1400)}
       // contact, checked once as it passes under him
       if(!o.done&&z>-.35){if(z>.45){o.done=1;continue}const h=this.h;if(Math.abs(h.x-o.x)<1.02){const clear=o.type==='root'?h.y>.55:o.type==='goat'?h.y>.8:o.type==='owl'?h.duck>0:false;if(!clear&&!this.safe(T)){o.done=1;this.bonk(o)}}}}}
   safe(T){return T<(this.grace||0)}
@@ -147,7 +149,7 @@ export class Run{
     else if(h.y>.02)H.pose({y:.98,lean:-.15,lL:1.5,lR:-.5,kL:-1.5,kR:-.9,aL:2.3,aR:1.2,wL:.7,wR:.7,eL:.4,eR:.4},dt,26);
     else{const p0=Math.sin(H.ph);H.run(dt,this.speed,panic);if(p0*Math.sin(H.ph)<0){snd.play('step',.35);this.puff(h.x+rnd(.15,-.15),.02,.2,1,{s:.28,l:.4})}}
     // the boulder, felt more than seen
-    this.danger=Math.max(0,this.danger-dt/FORGIVE);const d=this.danger,wob=Math.sin(this.t*7)*.25;this.shade.position.z=lerp(8.4,1.2,smooth(d,0,1))+wob;this.shade.position.x=h.x*.75;this.shade.material.opacity=.45+.4*d;snd.rumble(.35+d*.65);if((this.roll=(this.roll||0)+this.speed*dt/R)>Math.PI*4){this.roll=0;snd.play('ow',.16+.5*d)}this.ui.danger(d);this.A.trauma=Math.max(this.A.trauma,.13+d*.26);
+    this.danger=Math.max(0,this.danger-dt/L_.forgive);const d=this.danger,wob=Math.sin(this.t*7)*.25;this.shade.position.z=lerp(8.4,1.2,smooth(d,0,1))+wob;this.shade.position.x=h.x*.75;this.shade.material.opacity=.45+.4*d;snd.rumble(.35+d*.65);if((this.roll=(this.roll||0)+this.speed*dt/R)>Math.PI*4){this.roll=0;snd.play('ow',.16+.5*d)}this.ui.danger(d);this.A.trauma=Math.max(this.A.trauma,.13+d*.26);
     if(Math.random()<dt*(6+d*26))this.puff(rnd(3,-3),.1,5.5-d*2,1,{v:2,up:3,s:.4+d*.3,vz:-this.speed*.9});
     this.moveObstacles(dt);if(this.phase!=='run')return;this.chase(1-Math.exp(-dt*11));this.ui.clock(Math.max(0,TIME-this.t));
     const left=TIME-this.t,sc=Math.ceil(left);if(sc!==this.lastS){this.lastS=sc;if(sc<=5&&sc>0){snd.play('tick');snd.level=3}}this.W.rotation.x=-PITCH*smooth(left,-.2,1.6);

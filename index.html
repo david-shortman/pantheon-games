@@ -12,8 +12,9 @@ if(!crossOriginIsolated&&isSecureContext&&navigator.serviceWorker&&!sessionStora
 <aside id="favor" class="hide" aria-label="Who is winning"><span>Zeus</span><div><i></i></div><span>Athena</span></aside>
 <div id="call" aria-live="assertive"></div><div id="whisper" aria-live="polite"></div><div id="tip"></div>
 <main id="hub" class="panel low hide"><button class="primary" id="spinBtn">SPIN</button><nav id="picks" class="row" aria-label="Pick a game"></nav></main>
-<main id="ready" class="panel hide"><h1></h1><p class="lede"></p><button class="primary" id="readyBtn">Ready</button></main>
+<main id="ready" class="panel hide"><h1></h1><p class="lede"></p><div id="levels" class="row" role="group" aria-label="Difficulty"></div><p id="auto" aria-live="off"></p></main>
 <main id="end" class="panel hide"><h1></h1><p class="lede"></p><button class="primary" id="hubBtn">Done</button></main>
+<footer id="keys" aria-hidden="true"></footer>
 <dialog id="quit"><h2>Leave this game?</h2><div class="row"><button class="primary" id="stayBtn" autofocus>Keep playing</button><button id="leaveBtn">Leave</button></div></dialog>
 <dialog id="promo"><p>Your hoplite ascends. Become…</p><div class="row"></div></dialog>
 <script type="module" src="/src/main.js"></script></body></html>

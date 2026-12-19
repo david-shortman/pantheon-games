@@ -32,3 +32,9 @@ dialog{margin:auto;border:1px solid var(--gold);border-radius:.5em;background:#1
 #quit{padding:1.8em 2.6em}#quit h2{font-size:2.1em;margin-bottom:.8em}#quit .primary{font-size:1.35em}#quit #leaveBtn{font:700 1.35em var(--head);padding:.65em 1.5em}#quit::backdrop{background:#0a0918a8}
 .pad,.pad *{cursor:none!important}.pad button:focus{outline:4px solid #fff3cf;outline-offset:4px;box-shadow:0 0 1.6em #f0c061}.pad #picks button:focus{background:#2c2545;border-color:var(--gold)}
 #whisper.high{inset:1.2em 0 auto}
+#levels{gap:.8em;align-items:stretch}#levels button{display:flex;flex-direction:column;align-items:center;gap:.15em;min-width:9.5em;padding:.65em 1.2em .7em;background:#0d0c1cd9;border:2px solid #f0c06170;text-shadow:none}#levels b{font:700 1.75em var(--head)}#levels span{font-size:1.05em;opacity:.85}
+#levels .on{background:var(--gold);color:#221503;border-color:#fff3cf;box-shadow:0 0 1.5em #f0c06170}#levels .on span{opacity:1}#auto{font-size:1.2em;text-shadow:0 0 .6em #000;min-height:1.4em;font-variant-numeric:tabular-nums}
+@media(max-width:800px){#levels button{min-width:6.6em;padding:.5em .6em}#levels b{font-size:1.4em}}
+#keys{position:fixed;right:1.4em;bottom:1.1em;display:flex;gap:1.1em;pointer-events:none;font-size:1.05em;text-shadow:0 0 .4em #000,0 0 .2em #000;z-index:5}#keys span{display:flex;align-items:center;gap:.4em}
+#keys kbd{font:700 .95em/1 var(--text);display:inline-grid;place-items:center;min-width:1.75em;height:1.75em;padding:0 .45em;border-radius:.4em;background:#f3ead8;color:#221a28;text-shadow:none;box-shadow:0 .14em 0 #8d8474}.pad #keys kbd{border-radius:1em;background:#2a2734;color:#fff;box-shadow:0 0 0 .1em #f3ead8a0}.pad #keys kbd.a{background:#f0c061;color:#221503}
+dialog #keys{color:var(--marble)}@media(max-width:800px){#keys{display:none}}
