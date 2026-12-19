@@ -105,7 +105,7 @@ const portal=new Portal(A,fx,snd);setTimeout(()=>portal.warm(run.scene),1500);fo
 const games={chess:chessGate,run:runGate,mino:minoGate};
 /* 4. play */
 async function begin(pos,level='medium'){looks.set(level);
-  snd.start();engine.stop();engine.skill(SKILL[level]);const id=S.id+1;S={id,pos,level,phase:'intro',g:new Chess(pos.fen),left:LIMITS[pos.tier-1],mate:pos.tier,sel:null,moves:0};
+  snd.start();engine.stop();engine.skill(SKILL[level]);const id=S.id+1;S={id,pos,level,phase:'intro',g:new Chess(pos.fen),left:level==='easy'?180:LIMITS[pos.tier-1],mate:pos.tier,sel:null,moves:0};
   document.body.classList.remove('over');wheel.show(false);panel(null);hud(false);$('#pname').textContent=pos.name;$('#goal').textContent=goal(pos.tier);$('#foeline').textContent='Waiting for your move';favor({type:'mate',v:pos.tier});clock();
   A.hypeTarget=.35;snd.level=0;snd.crowd(.35);snd.play('intro');cam(CAM.low,1300);
   await setup(pos.fen);if(id!==S.id)return;
@@ -207,7 +207,7 @@ async function catEvent(){if(S.phase!=='you'||qte.active)return false;const id=S
   if(!ok())return;$('#foeline').textContent='Waiting for your move';await cam(home(),800);if(ok()&&S.phase==='cat'){S.phase='you';snd.level=1}}
 function surprise(){if(A.frozen!=null||qte.active||venus.on)return;const hard=S.level==='hard';if(S.phase==='mino')arcade.fault(qte,hard);else if(S.phase==='run'){if(run.startRaid(hard)===false&&run.phase==='run'&&!run.raid)whisper('Too close to the finish for owls',1500)}else if(S.g)catEvent()}
 A.gaze=venus;
-function visit(){if(A.frozen!=null||venus.on||qte.active)return;if(S.phase==='run'&&run.phase==='run'){if(!run.raid)venus.go('mountain',run.scene,k=>run.lift=k)}else if(S.phase==='mino'&&arcade.phase==='play')venus.go('arcade',A.hallScene);else if(['you','foe','busy'].includes(S.phase))venus.go('board',A.hallScene)}
+function visit(){if(A.frozen!=null||venus.on||qte.active)return;if(S.phase==='run'&&run.phase==='run'){if(!run.raid)venus.go('mountain',run.scene,k=>run.lift=k)}else if(S.phase==='mino'&&arcade.phase==='play')venus.go('arcade',A.hallScene,null,arcade.game.pos(arcade.game.m)[0]<8);else if(['you','foe','busy'].includes(S.phase))venus.go('board',A.hallScene)}
 const dueIn=c=>Math.random()<c?between(3,14):0,playing=()=>S.phase==='you'||S.phase==='mino'&&arcade.game.mode==='play'&&!arcade.game.frozen||S.phase==='run'&&run.phase==='run';
 A.tickers.add(dt=>{if(!playing()||venus.on||run.raid)return;S.due??=dueIn(CHANCE);S.visit??=dueIn(VENUS);if(S.due>0&&(S.due-=dt)<=0){S.due=0;surprise()}if(S.visit>0&&(S.visit-=dt)<=0){S.visit=0;visit()}});
 

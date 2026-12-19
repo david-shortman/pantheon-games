@@ -109,7 +109,7 @@ export class Minotaur{
     if(f.dx||f.dy){f.p+=dt*(f.alarm>0?2.3:1.5);if(f.p>=1){f.c+=f.dx;f.r+=f.dy;f.p=0;if(--f.go<=0||f.alarm>0||!open(f.c+f.dx,f.r+f.dy)||f.c+f.dx<1||f.c+f.dx>C-2||taken(f.c+f.dx,f.r+f.dy)){const e=f.go>0&&!(f.alarm>0)?exits().filter(([a,b])=>a!==-f.dx||b!==-f.dy):[];[f.dx,f.dy]=e.length?pickOf(e):[0,0]}}}}
   turn(e){if(!e.dx&&!e.dy)return;e.c=wrap(e.c+e.dx);e.r+=e.dy;e.dx=-e.dx;e.dy=-e.dy;e.p=1-e.p}
   /* ---------- per frame ---------- */
-  update(dt){if(this.frozen){this.t+=dt*.12;this.draw();const g=this.g;if(Math.floor(performance.now()/240)%2){g.fillStyle='#0c0d14e0';g.fillRect(0,HT/2-16,W,32);text(g,'PLEASE INSERT DRACHMA',W/2,HT/2-7,'#ff5040',2)}return}
+  update(dt){if(this.frozen){this.t+=dt*.12;this.draw();const g=this.g;if(Math.floor(performance.now()/180)%4){g.fillStyle='#0c0d14e0';g.fillRect(0,HT/2-16,W,32);text(g,Math.floor(performance.now()/720)%2?'SMACK ME':'ERROR',W/2,HT/2-11,'#ff5040',3)}return}
     this.t+=dt;this.mt=(this.mt||0)+dt;for(const b of this.bits){b.x+=b.vx*dt;b.y+=b.vy*dt;b.vy+=260*dt;b.l-=dt}this.bits=this.bits.filter(b=>b.l>0);for(const p of this.pops){p.y-=14*dt;p.l-=dt}this.pops=this.pops.filter(p=>p.l>0);
     if(this.mode==='ready'&&this.mt>READ+.9)this.go('play');if(this.mode==='hurt'&&this.mt>1.5){if(this.lives<=0)this.over('lose');else{this.place();this.go('play')}}
     if(this.mode==='play')this.play(dt);this.draw()}
