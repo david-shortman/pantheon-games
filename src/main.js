@@ -212,7 +212,7 @@ function hints(){const n=pad.names,P=pad.active,m=pad.on.menu(),h=[],dlg=open(qu
   else if(['you','foe','busy'].includes(S.phase)){if(P)h.push(['✥','Move'],[n.a,S.sel?'Place':'Pick up','a'],...(S.sel?[[n.b,'Put down']]:[]),[`${n.l} ${n.r}`,S.sel?'Next move':'Next piece'],[n.plus,'Pause']);else h.push(['Click','a piece, then a square'],['Esc','Pause'])}
   const k=JSON.stringify(h)+(dlg?dlg.id:'');if(k===shown)return;shown=k;(dlg||document.body).append(keyBar); // an open dialog covers the page, so the bar moves inside it
   keyBar.replaceChildren(...h.map(([a,b,c])=>{const s=document.createElement('span');const e=document.createElement('kbd');e.textContent=a;if(c)e.className=c;s.append(e,b);return s}))}
-pad.on.hints=hints;
+pad.on.hints=hints;pad.on.vec=v=>{const live=arcade.phase==='play'&&A.frozen==null;if(live)arcade.game.aim(v);return live};A.before=()=>pad.tick();
 let padOn=false;A.tickers.add(()=>{const v=pad.active&&S.phase==='you';if(v){showHover(cur,own(cur)||!!S.sel&&S.legal.has(cur));hov=cur;const p=men.get(cur),tip=$('#tip');if(p){const[a,b]=GODS[p.userData.c][p.userData.t];tip.innerHTML=`<b>${a}</b> ${b}`}tip.classList.toggle('on',!!p)}else if(padOn){showHover(null);$('#tip').classList.remove('on')}padOn=v});
 engine.ready.then(()=>{if(!engine.full)console.warn('Lite engine in use: run through npm start for full strength')});
 A.camPos.set(0,7,21);hub();cam(CAM.hub,3000,ease.out);

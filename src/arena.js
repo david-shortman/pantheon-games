@@ -57,6 +57,7 @@ export class Arena{
     this.renderer.setPixelRatio(pr);this.renderer.setSize(w,h,false);this.composer.setPixelRatio(pr);this.composer.setSize(w,h);this.lens(w,h)}
   lens(w,h){const pr=this.renderer.getPixelRatio();this.camera.aspect=w/h;const F=this.fov??40;this.camera.fov=w/h<1.5?Math.min(85,F*1.5/(w/h)):F;this.camera.updateProjectionMatrix();this.px.value=h*pr/2/Math.tan(this.camera.fov*Math.PI/360)}
   frame(){
+    this.before?.();
     if(this.frozen!=null){this.clock=performance.now();this.composer.render(0);return}
     const now=performance.now(),raw=now-this.clock,dt=Math.min(.05,raw/1000);this.govern(raw);this.clock=now;this.time.value+=dt;const t=this.time.value;
     this.flash.value*=Math.exp(-dt*6);this.hype.value+=(this.hypeTarget-this.hype.value)*dt*2;this.trauma=Math.max(0,this.trauma-dt*1.5);

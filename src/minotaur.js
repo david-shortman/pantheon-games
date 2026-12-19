@@ -9,7 +9,7 @@ export const LEVELS={easy:{fire:0,speed:5.9,hunt:3.1,giga:9,rest:5,waits:[1,6,13
 export const TUNE={...LEVELS.medium};
 const TORCH=[[3,0],[13,0],[3,4],[13,4],[8,6],[5,8],[11,8]]; // set into wall fronts
 const READ=5; // seconds the instructions stay up before GO!
-const BUFFER=.5; // a tapped direction is remembered this long
+const LATE=.2; // a press this fresh may still take the corner he has just run past
 const DIRS=[[0,-1],[-1,0],[0,1],[1,0]],wrap=c=>(c+C)%C,at=(c,r)=>MAP[r]?.[wrap(c)]??'#',open=(c,r,gate)=>{const k=at(c,r);return k!=='#'&&(gate||k!=='-'&&k!=='H')};
 const WINDUP=.95,BLAST=.36; // seconds of warning, seconds of fire
 /** Tiles within n steps along the corridors, each with its distance. */
@@ -60,32 +60,39 @@ export class Minotaur{
     if(th==='easy')for(let i=0;i<7;i++){const u=(t*.07+i*.19)%1,x=(i*61+u*70)%W,y=OY+u*(HT-OY);g.fillStyle=i%2?'#fff':'#ffd0e8';g.fillRect(sub(x+Math.sin(t*2+i)*5),sub(y),2,1);g.fillRect(sub(x+Math.sin(t*2+i)*5+.5),sub(y-.5),1,2)}} // petals
 
   /* ---------- state ---------- */
-  reset(){this.food=new Set();this.potions=new Map();const spots=[];MAP.forEach((row,r)=>[...row].forEach((k,c)=>{if(k==='.'&&Math.hypot(c-MID,r-7)>2.5)spots.push([c,r]);if(k==='A')this.potions.set(c+','+r,{c,r})}));for(const[c,r]of spots.sort(()=>Math.random()-.5).slice(0,TUNE.crowd))this.food.add({c,r,dx:0,dy:0,p:0,s:pickOf(SOULS),ph:rnd(6),rest:rnd(2.5),go:0,q:rnd(6)});this.total=this.food.size;this.lives=3;this.left=TIME;this.keys=[];this.tap=null;this.bits=[];this.pops=[];this.place()}
+  reset(){this.food=new Set();this.potions=new Map();const spots=[];MAP.forEach((row,r)=>[...row].forEach((k,c)=>{if(k==='.'&&Math.hypot(c-MID,r-7)>2.5)spots.push([c,r]);if(k==='A')this.potions.set(c+','+r,{c,r})}));for(const[c,r]of spots.sort(()=>Math.random()-.5).slice(0,TUNE.crowd))this.food.add({c,r,dx:0,dy:0,p:0,s:pickOf(SOULS),ph:rnd(6),rest:rnd(2.5),go:0,q:rnd(6)});this.total=this.food.size;this.lives=3;this.left=TIME;this.keys=[];this.aimed={};this.tap=null;this.log=[];this.bits=[];this.pops=[];this.place()}
   place(){this.m={c:MID,r:7,dx:0,dy:0,p:0,face:'down',ox:0,oy:0,chew:0};this.rage=0;this.hold=0;this.wave=0;this.heroes=HEROES.map((s,i)=>({s,i,c:MID+[0,0,-1,1][i],r:i?HOME:DOOR,dx:0,dy:0,p:0,state:i?'wait':'hunt',wait:TUNE.waits[i]}))}
   setTheme(l){this.theme=l;this.bg=this.bgs[l]??=this.paintMaze(THEMES[l])}
   setLevel(l){Object.assign(TUNE,LEVELS[l]);this.setTheme(l)}
   start(){this.reset();this.go('ready')}
   isOpen=(c,r)=>open(c,r);
   go(m){this.mode=m;this.mt=0}
-  press(d){this.keys=this.keys.filter(k=>k!==d);this.keys.push(d);this.tap={d,t:this.t}}
+  /* Input. Every source (keys, d-pad, stick) becomes a list of held directions, newest last, plus one remembered press.
+     A press is never dropped: it waits for the first chance to turn, until you ask for something else. */
+  press(d){this.keys=this.keys.filter(k=>k!==d);this.keys.push(d);this.tap={d,t:this.t};this.log.push({t:+this.t.toFixed(3),d:'ULDR'[d],at:this.pos(this.m).map(v=>+v.toFixed(2)).join(),go:'ULDR'[DIRS.findIndex(([x,y])=>x===this.m.dx&&y===this.m.dy)]??'-'});if(this.log.length>600)this.log.shift()}
   release(d){this.keys=this.keys.filter(k=>k!==d)}
-  /** What the player is asking for: the newest press while it is held or fresh, otherwise an older key still held down. */
-  asking(){const k=this.keys,n=k[k.length-1];if(this.tap&&(n===this.tap.d||this.t-this.tap.t<BUFFER))return{w:DIRS[this.tap.d],fresh:true};return n===undefined?null:{w:DIRS[n],fresh:false}}
+  /** Analog stick, every frame. Each axis counts on its own, so rolling from up towards left asks for left long before up lets go. */
+  aim(v){const was=this.aimed??={};const len=v?Math.hypot(v[0],v[1]):0;const now=DIRS.map(([x,y],d)=>({d,c:len>.28?(v[0]*x+v[1]*y)/len:0})).sort((a,b)=>a.c-b.c);for(const{d,c}of now){const on=c>(was[d]?.36:.55);if(on===!!was[d])continue;was[d]=on;on?this.press(d):this.release(d)}} // strongest axis last, so it wins a tie
   /* ---------- movement ---------- */
   step(e,sp,dt,choose){if(!e.dx&&!e.dy){choose(e);if(!e.dx&&!e.dy)return}e.p+=sp*dt;while(e.p>=1){e.c=wrap(e.c+e.dx);e.r+=e.dy;e.p-=1;choose(e);if(!e.dx&&!e.dy){e.p=0;break}}}
   pos(e){return[e.c+e.dx*e.p+(e.ox||0),e.r+e.dy*e.p+(e.oy||0)]}
-  /** Corners like the arcade original: turn the moment you ask, a little before or after the junction, and slide across the diagonal.
+  /** Forgiving corners. Pressed early: remembered until the junction. Pressed late: he swings back round the corner he just passed.
       The grid position jumps to the corridor you chose; ox/oy hold the leftover distance and melt away within a few frames. */
-  steer(m,sp,dt){const ask=this.asking(),moving=m.dx||m.dy,melt=sp*1.9*dt;
-    for(const k of['ox','oy'])m[k]=Math.abs(m[k])<=melt?0:m[k]-Math.sign(m[k])*melt;
-    if(ask){const[wx,wy]=ask.w;
-      if(!moving){if(open(m.c+wx,m.r+wy)){m.dx=wx;m.dy=wy;m.p=0}}
-      else if(wx===-m.dx&&wy===-m.dy)this.turn(m);
-      else if(wx!==m.dx||wy!==m.dy){const nc=m.c+m.dx,nr=m.r+m.dy,[x,y]=this.pos(m);let c=null,r=0;
-        if(m.p>=.5&&open(nc+wx,nr+wy)){c=nc;r=nr}else if(ask.fresh&&m.p<=.42&&open(m.c+wx,m.r+wy)){c=m.c;r=m.r} // early, or just past it
-        if(c!==null){m.ox=x-c;m.oy=y-r;m.c=wrap(c);m.r=r;m.dx=wx;m.dy=wy;m.p=0}}}
+  steer(m,sp,dt){const melt=Math.max(sp*1.9,(Math.abs(m.ox)+Math.abs(m.oy))*13)*dt;for(const k of['ox','oy'])m[k]=Math.abs(m[k])<=melt?0:m[k]-Math.sign(m[k])*melt;
+    const held=this.keys,list=[];if(this.tap)list.push([this.tap.d,this.t-this.tap.t]);for(let i=held.length-1;i>=0;i--)if(held[i]!==this.tap?.d)list.push([held[i],9]);
+    for(let i=0;i<list.length;i++){const[d,age]=list[i],[wx,wy]=DIRS[d],moving=m.dx||m.dy,mine=i===0&&this.tap;
+      if(!moving){if(!open(m.c+wx,m.r+wy))continue;m.dx=wx;m.dy=wy;m.p=0;if(mine)this.used(age);break}
+      if(wx===m.dx&&wy===m.dy){if(mine)this.used(age);break}
+      if(wx===-m.dx&&wy===-m.dy){if(!mine)continue;this.turn(m);this.used(age);break} // only a new press turns him round
+      const nc=m.c+m.dx,nr=m.r+m.dy,next=open(nc+wx,nr+wy),prev=open(m.c+wx,m.r+wy),[x,y]=this.pos(m);let c=null,r=0;
+      if(m.p>=.5&&next){c=nc;r=nr}else if(prev&&mine&&(m.p<=.42||age<LATE&&this.ahead(m,wx,wy)>m.p*1.7)){c=m.c;r=m.r} // go back only if that corner is clearly the nearer one
+      if(c!==null){m.ox=x-c;m.oy=y-r;m.c=wrap(c);m.r=r;m.dx=wx;m.dy=wy;m.p=0;if(mine)this.used(age);break}
+      if(mine)break} // a new press that has to wait outranks anything older
     if(m.dx||m.dy){m.p+=sp*dt;while(m.p>=1){m.c=wrap(m.c+m.dx);m.r+=m.dy;m.p-=1;if(!open(m.c+m.dx,m.r+m.dy)){m.p=0;m.dx=m.dy=0;break}}
       if(m.dx||m.dy)m.face=m.dx>0?'side':m.dx<0?'left':m.dy<0?'up':'down'}}
+  /** Distance in tiles to the next opening on that side, if he keeps going. */
+  ahead(m,wx,wy){for(let i=1;i<12;i++){const c=m.c+m.dx*i,r=m.r+m.dy*i;if(!open(c,r))break;if(open(c+wx,r+wy))return i-m.p}return 99}
+  used(age){const l=this.log.at(-1);if(l&&l.ms===undefined)l.ms=Math.round(age*1000);this.tap=null}
   hunt=h=>{const f=h.state==='home'?toHome:h.state==='out'?toGate:null;if(h.state==='home'&&h.c===MID&&h.r===HOME)h.state='out';else if(h.state==='out'&&h.c===MID&&h.r===DOOR)h.state='hunt';
     const inside=h.state!=='hunt',opts=DIRS.filter(([x,y])=>open(h.c+x,h.r+y,inside)&&!(x===-h.dx&&y===-h.dy&&(h.dx||h.dy))),o=opts.length?opts:DIRS.filter(([x,y])=>open(h.c+x,h.r+y,inside));
     if(inside){const g=h.state==='home'?toHome:toGate,all=DIRS.filter(([x,y])=>open(h.c+x,h.r+y,true));[h.dx,h.dy]=all.sort((a,b)=>g(h.c+a[0],h.r+a[1])-g(h.c+b[0],h.r+b[1]))[0];return}
@@ -110,13 +117,13 @@ export class Minotaur{
     this.steer(m,TUNE.speed*(this.rage>0?1.12:1),dt);m.chew=Math.max(0,m.chew-dt);
     const[x,y]=this.pos(m);if(this.rage>0&&(m.dx||m.dy)){const st=m.c+','+m.r;if(st!==this.st){this.st=st;this.sfx('stomp')}}const k=wrap(Math.round(x))+','+Math.round(y);
     for(const f of this.food){const[a,b]=this.pos(f);if(Math.hypot(a-x,b-y)>.62){this.stroll(f,dt,x,y);continue}this.food.delete(f);m.chew=.22;this.sfx('chomp',this.total-this.food.size);this.toss(x,y,f.s);if(!this.pops.length&&Math.random()<.4)this.pop(pickOf(['NOM!','NOM NOM!','WOOO!','NOT AGAIN!','OH NO!','BOO-HOO!']),x,y-.8,'#fff');if(!this.food.size)return this.over('win')}
-    if(this.potions.has(k)){this.potions.delete(k);this.rage=TUNE.giga;this.combo=0;this.grow=.6;this.hold=.6;this.sfx('giga');this.pop('GIGA BEAST!',x,y-1.6,'#ff70d0');for(let i=0;i<18;i++)this.bits.push({x:OX+x*T+8,y:OY+y*T+8,vx:rnd(110,-110),vy:rnd(20,-150),l:rnd(.7,.3),c:pickOf(['#ff4cc0','#ffa8f0','#fff'])});for(const h of this.heroes)if(h.state==='hunt'){h.calm=false;this.turn(h)}}
+    if(this.potions.has(k)){this.potions.delete(k);this.rage=TUNE.giga;this.combo=0;this.grow=.6;this.hold=.14;this.sfx('giga');this.pop('GIGA BEAST!',x,y-1.6,'#ff70d0');for(let i=0;i<18;i++)this.bits.push({x:OX+x*T+8,y:OY+y*T+8,vx:rnd(110,-110),vy:rnd(20,-150),l:rnd(.7,.3),c:pickOf(['#ff4cc0','#ffa8f0','#fff'])});for(const h of this.heroes)if(h.state==='hunt'){h.calm=false;this.turn(h)}}
     this.burn(dt,x,y);if(this.mode!=='play')return;
     const push=1+Math.max(0,(TIME-this.left-25)/35)*.1;
     for(const h of this.heroes){if(h.state==='wait'){if((h.wait-=dt)<=0)h.state='out';continue}
       if(h.flat&&(h.flat.l-=dt)<=0)h.flat=null;if(!h.fire)this.step(h,h.state==='home'?9:this.rage>0&&h.state==='hunt'&&!h.calm?2.6:TUNE.hunt*push*(h.i===2?1.08:1),dt,this.hunt);
       const[a,b]=this.pos(h);if(h.state==='home'||h.state==='wait')continue;if(Math.hypot(a-x,b-y)<(this.rage>0?.85:.56)){
-        if(this.rage>0&&!h.calm){h.state='home';h.calm=true;h.flat={x:a,y:b,l:.9};this.hold=.22;this.combo=(this.combo||0)+1;this.sfx('splat',this.combo);this.pop(['SPLAT!','DOUBLE SPLAT!','TRIPLE SPLAT!','PANCAKE STACK!'][Math.min(3,this.combo-1)],a,b-1,'#ffd040');for(let i=0;i<14;i++)this.bits.push({x:OX+a*T+8,y:OY+b*T+8,vx:rnd(90,-90),vy:rnd(-30,-130),l:rnd(.7,.3),c:pickOf([h.s.color,'#fff','#ffd040'])})}
+        if(this.rage>0&&!h.calm){h.state='home';h.calm=true;h.flat={x:a,y:b,l:.9};this.hold=.07;this.combo=(this.combo||0)+1;this.sfx('splat',this.combo);this.pop(['SPLAT!','DOUBLE SPLAT!','TRIPLE SPLAT!','PANCAKE STACK!'][Math.min(3,this.combo-1)],a,b-1,'#ffd040');for(let i=0;i<14;i++)this.bits.push({x:OX+a*T+8,y:OY+b*T+8,vx:rnd(90,-90),vy:rnd(-30,-130),l:rnd(.7,.3),c:pickOf([h.s.color,'#fff','#ffd040'])})}
         else{this.lives--;this.go('hurt');this.sfx('hurt');return}}}
     if(this.rage<=0)for(const h of this.heroes)if(h.state==='hunt')h.calm=false}
   /** Hard only: a slinger near you stops, his corridor glows as a warning, then everything within two tiles of him goes up in flames. */
@@ -149,8 +156,8 @@ export class Minotaur{
       if(this.mode==='hurt'&&this.mt>.5)continue;const s=Math.floor(t*8+h.i)%2,sc=this.rage>0&&!h.calm&&h.state!=='home';
       if(h.state==='home')put(h.s.helmet,X,Y+2-Math.abs(Math.sin(t*16))*3,y);else put((sc?this.rage<1.6&&Math.floor(t*8)%2?h.s.blink:h.s.scared:h.s.run)[h.fire?0:s],X-1+(h.fire&&h.fire.t<WINDUP?Math.round(Math.sin(t*50)*(.5+h.fire.t)):0),Y-1-(h.state==='wait'?Math.abs(Math.sin(t*5+h.i))*2:0)+(sc?Math.round(Math.sin(t*40)):0),y+.1,{shine:!sc&&h.i+1,say:h.fire?h.fire.t<WINDUP?'!':h.fire.t>WINDUP+BLAST?'?':'':'',lit:h.fire&&h.fire.t<WINDUP})}
     const m=this.m;if(this.mode==='hurt'){const k=this.mt;const f=['down','side','up','left'][Math.floor(k*14)%4];put(MINO['n'+(k>1?'down':f)+'0'],OX+mx*T-2,OY+my*T-6-Math.sin(Math.min(1,k)*Math.PI)*14,20,k>1?{w:24,h:9,dy:13}:{});if(k>.9)for(let i=0;i<4;i++){const a=t*6+i*1.57;this.star(g,0,0);list.push({star:1,x:OX+mx*T+8+Math.cos(a)*12,y:OY+my*T+1+Math.sin(a)*3,z:21})}}
-    else if(this.mode!=='ready'||Math.floor(t*8)%2||this.mt>.8){const q=this.look(m,OX+mx*T,OY+my*T,!!(m.dx||m.dy));put(q.c,q.x,q.y,my+.3,{aura:q.big})}
-    list.sort((a,b)=>a.z-b.z);for(const o of list){if(o.star){this.star(g,o.x|0,o.y|0);continue}const w=o.w||o.c.width,h=o.h||o.c.height;g.fillStyle='#0c081888';if(!o.w&&!o.glow)g.fillRect(o.x+3,o.y+h-1,w-6,2);
+    else if(this.mode!=='ready'||Math.floor(t*8)%2||this.mt>.8){const q=this.look(m,OX+mx*T,OY+my*T,!!(m.dx||m.dy));put(q.c,q.x,q.y,my+.3,{aura:q.big});const w=this.tap;if(w&&this.mode==='play'&&t-w.t>.05){const[x,y]=DIRS[w.d],X=sub(OX+mx*T+8+x*(q.big?20:15)),Y=sub(OY+my*T+6+y*(q.big?20:15));list.push({star:2,x:X,y:Y,z:30,v:[x,y]})}}
+    list.sort((a,b)=>a.z-b.z);for(const o of list){if(o.star===2){const[x,y]=o.v;for(const[c,e]of[['#22101c',1],['#ffe060',0]]){g.fillStyle=c;for(let j=0;j<4;j++){const w=8-j*2;x?g.fillRect(o.x+x*j-e,o.y-w/2-e,1+e*2,w+e*2):g.fillRect(o.x-w/2-e,o.y+y*j-e,w+e*2,1+e*2)}}continue}if(o.star){this.star(g,o.x|0,o.y|0);continue}const w=o.w||o.c.width,h=o.h||o.c.height;g.fillStyle='#0c081888';if(!o.w&&!o.glow)g.fillRect(o.x+3,o.y+h-1,w-6,2);
       if(o.glow&&Math.floor(t*6)%2){this.star(g,o.x+3+(Math.floor(t*3)%3)*4,o.y+2)}
       if(o.aura){g.globalCompositeOperation='lighter';for(const[r,a]of[[26,.1],[20,.14]]){g.fillStyle=`rgba(255,50,170,${a})`;g.beginPath();g.ellipse(o.x+15,o.y+17,r+Math.sin(t*14)*2,r*.9,0,0,7);g.fill()}g.globalCompositeOperation='source-over';for(let i=0;i<5;i++){const k=(t*1.6+i*.2)%1;g.fillStyle=k<.5?'#ffa8f0':'#ff4cc0';g.fillRect(o.x+3+i*6+Math.sin(t*9+i)*2|0,o.y+20-k*28|0,2,2)}}
       for(const dx of[0,o.x<OX?C*T:o.x>OX+(C-1)*T?-C*T:0]){g.drawImage(o.c,o.x+dx,o.y+(o.dy||0),w,h);if(o.shine){this.shine(g,o.c,o.x+dx,o.y,o.shine);if(this.theme==='hard'){g.fillStyle='#140a14';for(const[x,y,w,h]of[[1,-3,5,6],[0,-6,4,5],[12,-3,5,6],[14,-6,4,5]])g.fillRect(o.x+dx+x,o.y+y,w,h);g.fillStyle='#f0e0c8';for(const[x,y,w,h]of[[2,-2,3,4],[1,-5,2,4],[13,-2,3,4],[15,-5,2,4]])g.fillRect(o.x+dx+x,o.y+y,w,h)}this.sling(g,o.x+dx+HAND[0],o.y+HAND[1],o.shine,o.lit)}if(o.say)text(g,o.say,o.x+dx+7,o.y-8,o.say==='!'?'#ff5040':'#ffe060');if(!dx&&o.x>=OX&&o.x<=OX+(C-1)*T)break}}
@@ -164,7 +171,7 @@ export class Minotaur{
   /** Instructions over a darkened maze: what to do, and the four keys. A key lights up when you press it. */
   brief(g){const k=this.mt-READ,hot=['#fff','#fff0a0','#ffe060','#ffc030','#ff9820','#ff7018','#e84818'];g.fillStyle=`rgba(4,5,14,${k<0?.8*Math.min(1,this.mt*4):.8*Math.max(0,1-k*2)})`;g.fillRect(0,0,W,HT);
     if(k>=0){text(g,'GO!',W/2,84,hot,5);return}text(g,'EAT THE SOULS',W/2,42,hot,3);
-    const on=this.keys.length||this.tap&&this.t-this.tap.t<.4?DIRS[this.keys.at(-1)??this.tap.d]:null,next=Math.floor(this.t*2)%4;DIRS.forEach(([dx,dy],i)=>{const x=W/2-11+dx*25,y=110+(dy<0?-25:0),hit=on&&on[0]===dx&&on[1]===dy,lit=hit||!on&&next===i,d=lit?2:0;
+    const on=this.keys.length||this.tap&&this.t-this.tap.t<.4?DIRS[this.tap?.d??this.keys.at(-1)]:null,next=Math.floor(this.t*2)%4;DIRS.forEach(([dx,dy],i)=>{const x=W/2-11+dx*25,y=110+(dy<0?-25:0),hit=on&&on[0]===dx&&on[1]===dy,lit=hit||!on&&next===i,d=lit?2:0;
       g.fillStyle='#0c0d14';g.fillRect(x-1,y-1,24,26);g.fillStyle='#6c7484';g.fillRect(x,y+3,22,21);g.fillStyle=lit?'#ffd040':'#e8ecf4';g.fillRect(x,y+d,22,20);g.fillStyle=lit?'#fff4b0':'#ffffff';g.fillRect(x,y+d,22,2);g.fillStyle='#18202c';
       for(let j=0;j<6;j++){const w=j*2+2;if(dx)g.fillRect(x+11+dx*(5-j)-(dx>0?1:0),y+d+11-w/2,1,w);else g.fillRect(x+11-w/2,y+d+10+dy*(5-j),w,1)}if(dx)g.fillRect(x+(dx>0?5:11),y+d+9,6,4);else g.fillRect(x+9,y+d+(dy<0?10:5),4,6)});
     text(g,this.pad?'STICK OR D-PAD TO MOVE':'ARROW KEYS TO MOVE',W/2,150,'#c8d4e8',1)}
