@@ -67,7 +67,7 @@ export class Arena{
     const k=this.trauma**2*.35;
     this.camera.position.copy(this.camPos).add(new THREE.Vector3(Math.sin(t*61)*k,Math.sin(t*53+1)*k,Math.sin(t*47+2)*k));
     this.camera.lookAt(this.camLook);this.camera.rotation.z+=Math.sin(t*43)*k*.06;
-    this.composer.render(dt);
+    this.gaze?.turn(this.camera);this.composer.render(dt);
   }
   // if frames run slow for two seconds, quietly drop the resolution a notch (ignores hidden-tab pauses)
   govern(ms){const g=this._g??={n:0,t:0};if(ms>90||this.time.value<5){g.n=g.t=0;return}g.n++;g.t+=ms;if(g.t<2000)return;const avg=g.t/g.n;g.n=g.t=0;if(avg>20.5&&this.quality>.55){this.quality*=.87;this.resize()}}

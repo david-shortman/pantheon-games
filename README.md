@@ -11,7 +11,9 @@ Controllers: plug in and press a button. Stick or d-pad moves, A (or the bottom 
 
 `Esc` pauses any game and asks before leaving.
 
-Host shortcuts (not shown on screen): `F` full screen, `M` mute, `V` overhead view, `Shift+Q` abandon and go back to the wheel.
+Host shortcuts (not shown on screen): `F` full screen, `M` mute, `V` overhead view, `Shift+Q` abandon and go back to the wheel, `Shift+E` (or L and R together) set off this game's surprise.
+
+One game in ten has a surprise (`CHANCE` in src/main.js): a cat on the chessboard, a fault in the arcade machine, or Athena's owls. Prompts are in src/qte.js. One in twenty (`VENUS`) has Aphrodite walk by while your eyes wander (src/aphrodite.js): `Shift+A`, or ZL and ZR together.
 
 - Add a game: an entry in `GAMES` (src/wheel.js) and its start function in `games` (src/main.js).
 - Transitions: src/portal.js (the hole in the dais that shows the mountain live), `Wheel.sink`/`rise`, and `Arcade.arrive`.

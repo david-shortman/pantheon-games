@@ -46,15 +46,15 @@ export class Arcade{
     for(const s of[-1,1]){const a=box(.36,4.3,.34,dark,s*(SW/2+.13),0,.02,0,-s*.5,0,scr);a.receiveShadow=false;const b=box(6,.36,.34,dark,0,s*(SH/2+.13),.02,s*.5,0,0,scr);b.receiveShadow=false}
     const t=this.tex=new THREE.CanvasTexture(this.game.canvas);t.colorSpace=THREE.SRGBColorSpace;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;
     const pg=new THREE.PlaneGeometry(SW,SH,32,24),p=pg.attributes.position;for(let i=0;i<p.count;i++)p.setZ(i,.14-.016*p.getX(i)**2-.02*p.getY(i)**2);
-    this.crt=new THREE.ShaderMaterial({uniforms:{m:{value:t},t:A.time,on:{value:1}},vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    this.crt=new THREE.ShaderMaterial({uniforms:{m:{value:t},t:A.time,on:{value:1},gl:{value:0},flip:{value:0}},vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
       // a real tube: bowed picture, scanlines, red-green-blue stripes, dark corners, a slow rolling bar. Pixels themselves stay hard-edged.
-      fragmentShader:`varying vec2 u;uniform sampler2D m;uniform float t,on;
+      fragmentShader:`varying vec2 u;uniform sampler2D m;uniform float t,on,gl,flip;float hash(vec2 p){return fract(sin(dot(p,vec2(12.99,78.23)))*43758.5);}
         vec3 px(vec2 q,vec2 L){vec2 R=L*${K}.,p=q*R+.5,f=fract(p),w=max(fwidth(q*R),vec2(.001));p=floor(p)+clamp((f-.5)/w+.5,0.,1.)-.5;return mix(textureLod(m,p/R,0.).rgb,texture2D(m,q).rgb,smoothstep(1.2,1.8,w.y));} // far away, fall back to a smooth shrink
-        void main(){vec2 R=vec2(${W}.,${HT}.),v=u-.5,q=v*(1.01+.11*dot(v,v)*vec2(1.,1.25))+.5;vec2 s=q*R,w=fwidth(s);float near=smoothstep(.5,.28,w.y);
+        void main(){vec2 R=vec2(${W}.,${HT}.),v=u-.5,q=v*(1.01+.11*dot(v,v)*vec2(1.,1.25))+.5;vec2 og=q;if(flip>.5)q=1.-q;if(gl>0.){float row=floor(q.y*26.),n=hash(vec2(row,floor(t*14.)));q.y=fract(q.y+gl*(t*.42+.04*sin(t*31.)));q.x+=gl*(step(.62,n)*(n-.8)*.5+.012*sin(q.y*60.+t*50.));}vec2 s=q*R,w=fwidth(og*R);float near=smoothstep(.5,.28,w.y);
         vec3 c=px(q,R);c.r=mix(c.r,px(q+vec2(.22/R.x,0.),R).r,.6);c.b=mix(c.b,px(q-vec2(.22/R.x,0.),R).b,.6);c=pow(c,vec3(1.06));
         float b=abs(fract(s.y)-.5)*2.,l=dot(c,vec3(.3,.6,.1));c*=1.-near*mix(.5,.3,l)*smoothstep(.35,1.,b); // bright lines bloom wider, as on a tube
         float k=fract(s.x)*3.;vec3 mask=vec3(step(k,1.),step(1.,k)*step(k,2.),step(2.,k));c*=mix(vec3(1.),.82+.36*mask,near);
-        c*=1.+.035*sin(q.y*7.-t*2.2)+.012*sin(t*57.);vec2 e=min(q,1.-q)*R;float r=14.;vec2 o=max(r-e,0.);float edge=smoothstep(r,r-2.,length(o))*step(0.,e.x)*step(0.,e.y);
+        c*=1.+.035*sin(q.y*7.-t*2.2)+.012*sin(t*57.);if(gl>0.){float z=hash(floor(og*R*.8)+floor(t*40.));c=mix(c,vec3(z),gl*.38);c.r+=gl*.25*step(.93,hash(vec2(floor(og.y*40.),floor(t*9.))));}vec2 e=min(og,1.-og)*R;float r=14.;vec2 o=max(r-e,0.);float edge=smoothstep(r,r-2.,length(o))*step(0.,e.x)*step(0.,e.y);
         c=min(c*1.16*(1.-dot(v,v)*.85),vec3(.94))*edge;c+=vec3(.014,.012,.022)+vec3(.04)*smoothstep(.05,0.,abs(u.x*.35+u.y-1.12));gl_FragColor=vec4(c*on,1.);}`});
     const glass=new THREE.Mesh(pg,this.crt);scr.add(glass);this.glow=new THREE.PointLight(0x9a7cff,0,9,1.6);this.glow.position.set(0,0,2.2);scr.add(this.glow);
     // lit marquee, pediment and horns
@@ -76,7 +76,7 @@ export class Arcade{
   async arrive(id){const ok=()=>id===this.id,{fx,snd,A,group:G}=this,on=this.crt.uniforms.on;on.value=0;G.position.y=19;
     await fx.tween(640,(e,k)=>{if(ok())G.position.y=19*(1-k*k)},t=>t);if(!ok())return;snd.play('slam',1.2);snd.play('thunder',.45);A.trauma=1;fx.ring(V(0,.06,0),0xffe2b0,7,700);for(let i=0;i<18;i++){const a=i/18*6.283;fx.dust(V(Math.cos(a)*4.7,.05,Math.sin(a)*3.4),5,1.1)}
     await fx.tween(260,(e,k)=>{if(ok())G.position.y=Math.sin(k*Math.PI)*.22},t=>t);if(!ok())return;G.position.y=0;snd.play('slam',.5);A.trauma=Math.max(A.trauma,.4);await fx.wait(200);if(!ok())return;snd.play('tick');await fx.tween(520,(e,k)=>{if(ok())on.value=k>.7?1:Math.sin(k*70)>0?.75:.08},t=>t);if(ok())on.value=1}
-  stop(){if(this.phase==='off')return false;this.phase='off';const id=++this.id,G=this.group;this.coin.visible=false;this.fx.tween(520,k=>{if(id===this.id)G.position.y=21*k},ease.in).then(()=>{if(id===this.id)G.visible=false});this.snd.play('whoosh');this.glow.intensity=0;this.music(null);return true}
+  stop(){if(this.phase==='off')return false;this.phase='off';const id=++this.id,G=this.group;this.calm();this.coin.visible=false;this.fx.tween(520,k=>{if(id===this.id)G.position.y=21*k},ease.in).then(()=>{if(id===this.id)G.visible=false});this.snd.play('whoosh');this.glow.intensity=0;this.music(null);return true}
   /** A drachma spins up from below, drops into the slot, and the machine wakes. */
   async begin(){const id=++this.id,ok=()=>id===this.id,{fx,snd,coin,ui}=this,slot=V(1.377,1.466,1.5);this.phase='coin';this.game.credit=0;this.crt.uniforms.on.value=1;this.group.position.y=0; // in case Ready came before the cabinet had finished arriving
    
@@ -85,7 +85,15 @@ export class Arcade{
     snd.play('tick');await fx.wait(130);if(!ok())return;await fx.tween(230,k=>{if(ok())coin.position.z=slot.z+.42-.85*k},ease.in);if(!ok())return;
     coin.visible=false;snd.play('coin');this.A.trauma=.28;this.game.credit=1;this.sfx('start');await fx.wait(260);if(!ok())return;ui.cam(this.view.play,1150);await fx.wait(1000);if(!ok())return;
     this.phase='play';this.game.start();this.music('play')}
-  update(dt){const G=this.game;if(this.phase==='play')this.A.trauma=0; // the cabinet never moves during play
+  /** The machine plays up: the picture rolls and tears until somebody hits it properly. */
+  async fault(qte,hard){const g=this.game,U=this.crt.uniforms,{fx,snd,A,group:G}=this,id=this.id,ok=()=>id===this.id&&this.phase==='play';if(this.phase!=='play'||g.mode!=='play'||g.frozen||qte.active)return false;
+    g.frozen=true;g.keys=[];g.aimed={};snd.play('static');snd.play('sting');await fx.tween(650,k=>{if(ok())U.gl.value=k},t=>t);if(!ok())return;
+    const S={left:'Slam it left!',right:'Slam it right!',up:'Lift it!',down:'Drop it!',a:'Punch the coin slot!'},seq=hard?['left','right','up','down','a']:['left','right','a'];
+    const won=await qte.run('Please insert drachma',seq.map(k=>({k,say:S[k]})),{step:hard?950:1150,onStep:(k,i)=>{snd.play('thwack');A.trauma=.45;U.gl.value=1-(i+1)/seq.length*.75;const x=k==='left'?-1:k==='right'?1:0,y=k==='up'?1:k==='down'?-.5:0;fx.tween(380,(e,q)=>{if(id!==this.id)return;const w=Math.sin(q*Math.PI*3)*(1-q);G.rotation.z=-x*w*.09;G.position.x=x*w*.5;G.position.y=Math.max(0,y*Math.sin(q*Math.PI)*.8);if(k==='a')G.rotation.x=w*.035},t=>t).then(()=>{if(id===this.id){G.rotation.set(0,0,0);G.position.x=0;G.position.y=0}});if(k==='a')fx.burst(V(1.38,1.6,1.8),40,[2,1.5,.5],{speed:4,up:3,s:.25})}});
+    if(!ok()||won===null)return;snd.play('static');await fx.tween(280,k=>{if(ok())U.gl.value=won?.25*(1-k):1-k},t=>t);if(!ok())return;U.gl.value=0;g.hold=.55;g.frozen=false;g.pops=[];
+    if(won){snd.play('coin');g.pop('FIXED!',8,4,'#80ff90')}else{U.flip.value=1;g.pop('OH NO!',8,4,'#ff5040');snd.play('boo',.7);await fx.wait(5000);if(id!==this.id)return;snd.play('thwack');U.flip.value=0}}
+  calm(){const U=this.crt.uniforms;U.gl.value=U.flip.value=0;this.game.frozen=false;this.group.rotation.set(0,0,0);this.group.position.x=0}
+  update(dt){const G=this.game;if(this.phase==='play'&&!G.frozen)this.A.trauma=0; // the cabinet never moves during play
     G.update(Math.min(dt,.034));this.tex.needsUpdate=true;this.glow.intensity=7;
     this.leanT=Math.max(0,(this.leanT||0)-dt);const l=this.leanT>0?this.lean:-1,k=Math.min(1,dt*22),s=this.stick.rotation;s.x+=((l===0?-.4:l===2?.4:0)-s.x)*k;s.z+=((l===1?.4:l===3?-.4:0)-s.z)*k;
     if(this.phase==='play')this.sequence()}
@@ -93,7 +101,7 @@ export class Arcade{
   bus(){const s=this.snd;if(!s.c)return null;if(!this.b){const c=s.c,f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=6800;this.b=c.createGain();this.b.gain.value=.5;f.connect(s.out(1,.12));this.b.connect(f);this.mus=c.createGain();this.mus.gain.value=.55;this.mus.connect(this.b)}return this.b}
   note(type,f,t,d,v,dst,f1=f){this.snd.tone(type,f,f1,t,.004,v,d,dst)}
   music(m){if(m&&this.bus()){this.beat=0;this.next=this.snd.c.currentTime+.05}this.song=m}
-  sequence(){const s=this.snd,g=this.game;if(!this.song||!s.c||!this.bus())return;if(g.mode!=='play'){this.next=s.c.currentTime+.05;return}
+  sequence(){const s=this.snd,g=this.game;if(!this.song||!s.c||!this.bus())return;if(g.mode!=='play'||g.frozen){this.next=s.c.currentTime+.05;return}
     const rage=g.rage>0,hot=g.left<=15,st=60/(rage?176:hot?170:142)/4,N=n=>55*2**(n/12),o=this.mus;if(this.next<s.c.currentTime-.3)this.next=s.c.currentTime; // E phrygian dominant, the sound of every sword-and-sandal film
     const R=7,sc=[0,1,4,5,7,8,10,12,13,16,17,19],mel=rage?[7,9,7,9,10,9,7,9,11,10,9,10,9,7,6,7]:[[7,-1,8,7,6,-1,7,-1,5,-1,4,5,4,2,4,-1],[7,-1,8,9,10,-1,9,8,7,8,7,6,7,-1,-1,-1],[4,-1,5,4,2,-1,4,-1,5,4,5,7,6,5,4,-1],[9,-1,8,7,8,-1,7,6,7,6,5,4,4,-1,4,-1]][Math.floor(this.beat/16)%4],roots=[0,0,1,0,5,5,1,0];
     while(this.next<s.c.currentTime+.12){const b=this.beat++,i=b%16,t=this.next,root=R+roots[Math.floor(b/16)%8];if(i%2===0)this.note('triangle',N(root+(i%4===2?12:0)),t,st*1.5,.62,o);
@@ -105,7 +113,7 @@ export class Arcade{
       start:()=>[[0,0],[4,.1],[7,.2],[12,.3],[7,.4],[12,.5]].forEach(([k,a])=>{q(220*2**(k/12),220*2**(k/12),a,.1,.2);q(110*2**(k/12),110*2**(k/12),a,.1,.3,'triangle')}),
       win:()=>{[[0,0],[0,.14],[0,.28],[4,.42],[7,.7],[4,.84],[7,.98],[12,1.12]].forEach(([k,a],i)=>{for(const h of[0,4,7])q(262*2**((k+h)/12),262*2**((k+h)/12),a,i===7?.9:.13,.12);q(131*2**(k/12),131*2**(k/12),a,i===7?.9:.13,.35,'triangle')});for(let i=0;i<22;i++)q(82+rnd(22),58,1.68+i*.042,.05,.4,'sawtooth')},
       lose:()=>[0,-1,-2,-3,-7].forEach((k,i)=>{q(294*2**(k/12),290*2**(k/12),i*.24,i===4?1:.2,.2);q(147*2**(k/12),145*2**(k/12),i*.24,i===4?1:.2,.35,'triangle')})})[n]?.()}
-  async finish(n){const id=this.id,{fx,snd,A,ui,game:g}=this;this.phase='over';this.music(null);await fx.wait(n==='win'?900:700);if(id!==this.id)return;A.hypeTarget=n==='win'?1:.1;snd.crowd(n==='win'?1:.05);
+  async finish(n){this.calm();const id=++this.id,{fx,snd,A,ui,game:g}=this;this.phase='over';this.music(null);await fx.wait(n==='win'?900:700);if(id!==this.id)return;A.hypeTarget=n==='win'?1:.1;snd.crowd(n==='win'?1:.05);
     if(n==='win'){fx.laurels();snd.play('victory')}else{snd.play('boo',.8);setTimeout(()=>id===this.id&&snd.play('hissing',.8),900)}await fx.wait(3100);if(id!==this.id)return;
     const left=g.food.size,s=Math.ceil(g.left);ui.end(...(n==='win'?['Soul food',`Every last one eaten, with ${s} ${s===1?'second':'seconds'} to spare.`]:g.result==='time'?['Closing time',`${left} ${left===1?'soul':'souls'} got away.`]:['Stone cold',`The slingers got you. You ate ${g.total-left} ${g.total-left===1?'soul':'souls'}.`]))}
 }

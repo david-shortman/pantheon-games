@@ -19,8 +19,11 @@ export class Pad{
   key(k,down=true){document.body.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{key:k,bubbles:true,cancelable:true}))}
   /** Called at the very start of each drawn frame, so the games always see the newest input. */
   tick(){this.poll();this.on.hints?.()}
-  poll(){const now=performance.now(),o={};let diag=null,vec=null,stick=null;for(const p of navigator.getGamepads?.()||[]){if(!p?.connected)continue;const q=read(p,this.sticks?.[p.index]);(this.sticks??={})[p.index]=q.stick;if(p.id!==this.id&&(q.vec||Object.values(q).includes(true))){this.id=p.id;this.names=label(p.id);this.on.used(this.active)}for(const k in q)if(q[k]===true)o[k]=true;if(q.vec)vec=q.vec;if(q.stick)stick=q.stick;diag=diag||q.diag}if(!(this.on.vec?.(vec)))if(stick)o[stick]=true;
+  poll(){const now=performance.now(),o={};let diag=null,vec=null,stick=null;for(const p of navigator.getGamepads?.()||[]){if(!p?.connected)continue;const q=read(p,this.sticks?.[p.index]);(this.sticks??={})[p.index]=q.stick;if(p.id!==this.id&&(q.vec||Object.values(q).includes(true))){this.id=p.id;this.names=label(p.id);this.on.used(this.active)}for(const k in q)if(q[k]===true)o[k]=true;if(q.vec)vec=q.vec;if(q.stick)stick=q.stick;diag=diag||q.diag}if(this.on.qte?.()||!(this.on.vec?.(vec)))if(stick)o[stick]=true;
     const hit=k=>o[k]&&!this.was[k],dir=Object.keys(DIRS).filter(k=>o[k]);if(vec&&Math.hypot(...vec)>.5||Object.keys(o).some(hit))this.mode(true);
+    // both shoulders together: start this game's surprise on purpose
+    const both=o.l&&o.r;if(both&&!this.both)this.on.surprise?.();this.both=both;const z=o.zl&&o.zr;if(z&&!this.z2)this.on.visit?.();this.z2=z; // both triggers: Aphrodite
+    const qte=!this.on.menu()&&this.on.qte?.();if(qte){for(const k in this.held)this.release(k);for(const k of['left','right','up','down','a','b'])if(hit(k))qte.input(k);if(hit('plus')||hit('minus'))this.on.leave();this.was=o;return}
     const menu=this.on.menu(),board=!menu&&this.on.board();
     if(menu||board){for(const k in this.held)this.release(k);
       // a held direction repeats, slowly at first

@@ -88,10 +88,40 @@ export class Run{
       if(o.teach&&left<1.5&&!o.told){o.told=1;const n=this.names;this.ui.whisper({spear:n?'◀ ▶  Dodge!':'← →  Dodge!',root:(n?n.a:'↑')+'  Jump!',owl:(n?n.b:'↓')+'  Duck!'}[o.teach],1400)}
       // contact, checked once as it passes under him
       if(!o.done&&z>-.35){if(z>.45){o.done=1;continue}const h=this.h;if(Math.abs(h.x-o.x)<1.02){const clear=o.type==='root'?h.y>.55:o.type==='goat'?h.y>.8:o.type==='owl'?(o.dive?h.y>.55:h.duck>0):false;if(!clear&&!this.safe(T)){o.done=1;this.bonk(o)}}}}}
+  /* ---------- the owls have eaten ---------- */
+  /** Athena whistles, the camera swings overhead, and owls cross the sky. Poop is aimed at where you are when it is let go;
+      pee sweeps two lanes and leaves one dry. FALL is how long you have to move. */
+  startRaid(hard){if(this.phase!=='run'||this.raid||this.lift||TIME-this.t<4.5)return false;const fall=hard?1.05:1.3,plan=hard?['poop','pee','poop','two','pee']:['poop','poop','pee'];let t=2.35;const items=plan.map(kind=>{const o={kind,at:t,fall};t+=kind==='pee'?2.5:fall+.4;return o}).filter(o=>o.at+(o.kind==='pee'?2.4:fall+.2)<TIME-this.t-1.2);if(!items.length)return false;
+    const L=items.at(-1),end=L.at+(L.kind==='pee'?2.5:fall+.35);for(const o of this.list)if(!o.gone&&!o.fly&&o.t>this.t+.85&&o.t<this.t+end+1.7){if(o.m?.visible)this.puff(o.x,.6,this.s-o.d,5);this.drop(o)}
+    this.raid={t:0,items,end,bits:[]};this.snd.play('whistleCall');this.snd.play('sting');this.ui.whisper('Athena has called the owls…',1900);
+    if(!this.lurk&&this.A.hall.statue){const g=this.lurk=new THREE.Group(),a=this.A.hall.statue.clone();a.scale.setScalar(.36);a.position.set(-26.36*.36,0,-24.87*.36);a.rotation.set(0,0,0);const hd=hand();hd.scale.setScalar(5.2);hd.position.set(-7.5,36.5,8);hd.rotation.set(0,-.95,1.35);g.add(a,hd);g.position.set(27,-60,-78);g.rotation.y=-.3;this.scene.add(g)}
+    return true}
+  owl(x){const m=this.A.academy.makeOwl();wings(m);m.scale.setScalar(.62);dress(m,'owl',this.mood);m.position.set(x,7.4,9);m.rotation.y=Math.PI;this.W.add(m);this.raid.bits.push({m});return m}
+  blob(col,r,x,y,z){const m=new THREE.Mesh(new THREE.SphereGeometry(r,14,10),new THREE.MeshStandardMaterial({color:col,roughness:.35}));m.position.set(x,y,z);m.castShadow=true;this.W.add(m);return m}
+  mark(col,w,d,x,op){const m=new THREE.Mesh(w===d?new THREE.CircleGeometry(w,36).rotateX(-Math.PI/2):new THREE.PlaneGeometry(w,d).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:op,depthWrite:false,fog:false}));m.position.set(x,.075,w===d?0:-d*.32);this.W.add(m);return m}
+  fouled(kind){const h=this.h;this.snd.play(kind==='pee'?'tinkle':'splatter');this.ui.splat(kind);this.A.trauma=Math.max(this.A.trauma,.35);if(kind==='poop'){this.snd.play('boo',.5);const hat=this.hero.j.hat?.userData.mesh;for(const[a,b,c]of[[0,.2,.1],[.12,.14,.16],[-.13,.12,.05]]){const m=new THREE.Mesh(new THREE.SphereGeometry(c||.1,10,8).scale(1,.5,1),new THREE.MeshStandardMaterial({color:a?0xf4f2e4:0xcfd0a8,roughness:.4}));m.position.set(a,b,.1);hat?.add(m)}}}
+  stepRaid(dt){const R_=this.raid;if(!R_)return;const T=this.A.time.value,h=this.h,W=this.W;R_.t+=dt;const q=R_.t,rise=smooth(q,.1,1.5)*(1-smooth(q,R_.end-.2,R_.end+1));if(this.lurk){this.lurk.visible=rise>0;this.lurk.position.y=lerp(-66,-29,rise);this.lurk.rotation.z=.16*rise+Math.sin(T*1.7)*.025}
+    // overhead: how far the camera has swung up
+    this.over=smooth(q,1.45,2.2)*(1-smooth(q,R_.end,R_.end+.9));if(this.over>.02){const K=this.rock;K.visible=this.flat.visible=true;K.position.set(h.x*.3,R+Math.abs(Math.sin(T*9))*.1,lerp(13,7.1-this.danger*1.2,this.over));K.rotation.x-=this.speed*dt/R}else this.rock.visible=false;
+    if(q>1.9&&!R_.told){R_.told=1;this.ui.whisper('Don’t stand under them!',1600)}
+    for(const o of R_.items){const u=q-o.at;if(u<0||o.over)continue;const flap=m=>m.userData.wings.forEach((w,i)=>w.rotation.z=(i?1:-1)*(.2+.6*Math.sin(T*18)));
+      if(o.kind!=='pee'){if(!o.on){o.on=1;const l=[h.lane];if(o.kind==='two')l.push(pickOf([-1,0,1].filter(v=>v!==h.lane)));o.d=l.map(v=>({x:v*LANE,owl:this.owl(v*LANE),shade:this.mark(0x2a1020,1,1,v*LANE,.5),ring:this.mark(0xff4030,1.14,1.14,v*LANE,.3)}));this.snd.play('screech')}
+        const k=clamp(u/o.fall,0,1);for(const d of o.d){d.owl.position.set(d.x,7.4,lerp(5,-11,u/.8));flap(d.owl);const s=.25+.8*k;d.shade.scale.setScalar(s);d.ring.scale.setScalar(s);d.ring.material.opacity=.3+.4*(Math.sin(T*(14+k*22))>0);d.shade.renderOrder=2;d.ring.renderOrder=1;
+          if(!d.b){d.b=this.blob(0xf6f3e2,.36,d.x,7.2,0);const dot=new THREE.Mesh(new THREE.SphereGeometry(.21,12,10),new THREE.MeshStandardMaterial({color:0x8d8a4c,roughness:.4}));dot.position.set(.04,.22,.03);d.b.add(dot);this.snd.play('drip')}
+          d.b.position.set(d.x+Math.sin(T*13)*.04,lerp(7,.2,k**1.45),lerp(1.1,0,k));const wob=Math.sin(T*22)*.14;d.b.scale.set(1+wob,1+k*.5,1-wob);d.b.rotation.y=T*3;if(Math.random()<dt*16)this.puff(d.x,d.b.position.y+.5,d.b.position.z,1,{v:.4,up:.6,s:.12,l:.5,col:0xf4f2e4})}
+        if(u>=o.fall){o.over=1;for(const d of o.d){d.shade.removeFromParent();d.ring.removeFromParent();d.b.removeFromParent();d.owl.removeFromParent();const sp=this.mark(0xf2efdc,.8,.8,d.x,.96),c2=this.mark(0xa8a468,.34,.34,d.x+.08,.9);c2.position.y=.085;R_.bits.push({m:sp,roll:1},{m:c2,roll:1});for(let i=0;i<7;i++){const a=i/7*6.283,r=.75+Math.random()*.55,q2=this.mark(0xf2efdc,.12+Math.random()*.14,0,d.x,.95);R_.bits.push({m:q2,roll:1});q2.geometry.dispose();q2.geometry=new THREE.CircleGeometry(.12+Math.random()*.14,14).rotateX(-Math.PI/2);q2.position.set(d.x+Math.cos(a)*r,.08,Math.sin(a)*r)}for(let i=0;i<8;i++)this.puff(d.x,.15,0,1,{v:3.2,up:2.6,s:.24,col:i%3?0xf4f2e4:0xb8b480});if(Math.abs(h.x-d.x)<1.05)this.fouled('poop');else this.snd.play('splatter')}}}
+      else{if(!o.on){o.on=1;o.side=h.lane===0?pickOf([-1,1]):h.lane;o.owl=this.owl(o.side*8);o.warn=this.mark(0xffe030,LANE*2+.5,26,o.side*LANE*.5,.2);this.snd.play('screech')}
+        const s=o.side,g=clamp((u-1.05)/1.2,0,1),x=lerp(s*3.8,-s*.95,g);o.owl.position.set(u<1.05?lerp(s*9,s*3.8,smooth(u,0,.8)):x-s*Math.max(0,u-2.25)*12,6,-.4);o.owl.rotation.y=-s*Math.PI/2+Math.PI;flap(o.owl);o.warn.material.opacity=u<1.05?.16+.26*(Math.sin(T*20)>0):.16;
+        if(u>1.05&&!o.jet){o.jet=new THREE.Mesh(new THREE.CylinderGeometry(.07,.24,6,12,1,true),new THREE.MeshBasicMaterial({color:0xffe23a,transparent:true,opacity:.9,side:THREE.DoubleSide}));W.add(o.jet);this.snd.play('tinkle')}
+        if(o.jet){o.jet.position.set(x+Math.sin(T*30)*.03,3,-.2);if(Math.random()<dt*80){this.puff(x,.1,0,1,{v:1.6,up:2,s:.16,l:.35,col:0xffe860});const w=this.mark(0xf0d838,.3,.3,x,.7);R_.bits.push({m:w,roll:1})}if(!o.hit&&g<1&&Math.abs(h.x-x)<.8){o.hit=1;this.fouled('pee')}}
+        if(g>=1){o.jet?.removeFromParent();o.warn.removeFromParent()}if(u>2.6){o.over=1;o.owl.removeFromParent()}}}
+    for(const b of R_.bits){if(b.roll){b.m.position.z+=this.speed*dt}if(b.away){b.m.position.y+=dt*9;b.m.position.z-=dt*14;b.m.userData.wings?.forEach((w,i)=>w.rotation.z=(i?1:-1)*(.2+.6*Math.sin(T*17)))}}
+    if(q>R_.end+1.1)this.endRaid()}
+  endRaid(){const r=this.raid;if(this.lurk)this.lurk.visible=false;this.over=0;if(!r)return;if(this.phase==='run')this.rock.visible=false;for(const b of r.bits)b.m.removeFromParent();for(const o of r.items){o.jet?.removeFromParent();o.warn?.removeFromParent();o.owl?.removeFromParent();for(const d of o.d||[]){d.shade.removeFromParent();d.ring.removeFromParent();d.b?.removeFromParent();d.owl.removeFromParent()}}this.raid=null}
   safe(T){return T<(this.grace||0)}
 
   /* ---------- flow ---------- */
-  clear(){for(const o of this.list||[])this.drop(o);this.list=[];for(const p of this.parts||[])p.m.removeFromParent();this.parts=null;this.hero?.root.removeFromParent();this.sis?.root.removeFromParent();this.rock.scale.setScalar(1);this.ui.danger(0);this.snd.rumble(0);this.grace=0}
+  clear(){this.endRaid();this.lift=0;for(const o of this.list||[])this.drop(o);this.list=[];for(const p of this.parts||[])p.m.removeFromParent();this.parts=null;this.hero?.root.removeFromParent();this.sis?.root.removeFromParent();this.rock.scale.setScalar(1);this.ui.danger(0);this.snd.rumble(0);this.grace=0}
   reset(){this.clear();this.id++;const h=this.hero=new Hero(true),z=this.sis=new Hero();this.W.add(h.root,z.root);this.flat.visible=false;this.flat.userData.settle();this.kick=0;this.act='push';Object.assign(this,{t:0,s:0,speed:0,danger:0,slow:1,h:{x:0,lane:0,y:0,vy:0,duck:0,trip:0}});this.W.rotation.x=-PITCH;this.rock.visible=true;this.hand.visible=false;this.shade.visible=false;this.gateway.visible=true;this.keys.clear();
     if(!this.athena&&this.A.hall.statue){const a=this.athena=this.A.hall.statue.clone();a.scale.setScalar(.3);a.position.set(26.36*.3+3,-40,34);a.rotation.y=Math.PI;this.scene.add(a)}this.rise=0;if(!this.ticking){this.ticking=true;this.A.tickers.add(dt=>{if(this.phase==='off'){this.ticking=false;return false}this.update(dt)})}}
   /** Ready screen: he is nearly at the top, and has no idea. */
@@ -125,7 +155,7 @@ export class Run{
     this.danger=1;this.grace=T+1.1;h.trip=.6;this.ui.whisper('One more hit and you’re flat!',2000);this.snd.play('boo',.5)}
 
   /* ---------- per frame ---------- */
-  chase(k=1){const h=this.h,d=this.danger,a=this.world(V(h.x*.6,3.5+d*.25,7.3-d*.7)),b=this.world(V(h.x*.72,1.25,-8));this.A.camPos.lerp(a,k);this.A.camLook.lerp(b,k)}
+  chase(k=1){const h=this.h,d=this.danger,a=this.world(V(h.x*.6,3.5+d*.25,7.3-d*.7)),b=this.world(V(h.x*.72,1.25,-8)),o=this.over||0;const up=this.lift||0;if(up){a.lerp(this.world(V(h.x*.35,10.5,9.5)),up);b.lerp(this.world(V(h.x*.35,0,-4.5)),up)}if(o){a.lerp(this.world(V(h.x*.3,11,2.5)),o);b.lerp(this.world(V(h.x*.3,0,-1.1)),o)}this.A.camPos.lerp(a,k);this.A.camLook.lerp(b,k)}
   scenery(){for(const[i,T]of this.tiles.entries()){const n=3,first=Math.floor((this.s+TOP-22)/L),k=first+((i-first)%n+n)%n;T.visible=k>=0;T.position.z=this.s+TOP-k*L}
     this.gateway.position.z=this.s-dist(TIME);this.dome.position.copy(this.phase==='gate'?this.eye:this.A.camPos);const p=clamp(this.t/TIME,0,1);this.cloud.position.y=lerp(-34,-13,p);this.far.position.y=lerp(-4,6,p);
     if(this.athena)this.athena.position.y=lerp(-42,-9,this.rise);if(this.athena)this.athena.visible=this.phase==='intro'&&this.rise>0}
@@ -149,21 +179,21 @@ export class Run{
     if(h.y>0||h.vy>0){h.vy-=G*dt;h.y+=h.vy*dt;if(h.y<=0){h.y=0;h.vy=0;this.puff(h.x,.05,0,5);snd.play('step',1)}}
     if(h.duck>0&&h.y<=.05){h.duck-=dt}
     H.root.position.set(h.x,h.y,0);H.root.rotation.set(0,-lean*.35,-lean*.16);
-    const panic=this.danger>.3;if(h.trip>0)H.pose({y:.85,lean:-.9,nod:.6,aL:2.2+Math.sin(this.t*40)*.7,aR:2.2+Math.cos(this.t*37)*.7,wL:.9,wR:.9,lL:Math.sin(this.t*30),lR:-Math.sin(this.t*30),kL:-1,kR:-.4,wide:1.8},dt,24);
+    const panic=this.danger>.3||this.over>.5;if(h.trip>0)H.pose({y:.85,lean:-.9,nod:.6,aL:2.2+Math.sin(this.t*40)*.7,aR:2.2+Math.cos(this.t*37)*.7,wL:.9,wR:.9,lL:Math.sin(this.t*30),lR:-Math.sin(this.t*30),kL:-1,kR:-.4,wide:1.8},dt,24);
     else if(h.duck>0){H.pose({y:.3,tilt:.95,lean:.15,nod:-.6,lL:.55,lR:.75,kL:-.1,kR:-.55,aL:-.7,aR:2.6,wL:.5,wR:.4,eL:.2,eR:.3},dt,30);if(Math.random()<dt*45)this.puff(h.x,.05,-.3,1,{s:.4})}
     else if(h.y>.02)H.pose({y:.98,lean:-.15,lL:1.5,lR:-.5,kL:-1.5,kR:-.9,aL:2.3,aR:1.2,wL:.7,wR:.7,eL:.4,eR:.4},dt,26);
     else{const p0=Math.sin(H.ph);H.run(dt,this.speed,panic);if(p0*Math.sin(H.ph)<0){snd.play('step',.35);this.puff(h.x+rnd(.15,-.15),.02,.2,1,{s:.28,l:.4})}}
     // the boulder, felt more than seen
     this.danger=Math.max(0,this.danger-dt/L_.forgive);const d=this.danger,wob=Math.sin(this.t*7)*.25;this.shade.position.z=lerp(8.4,1.2,smooth(d,0,1))+wob;this.shade.position.x=h.x*.75;this.shade.material.opacity=.45+.4*d;snd.rumble(.35+d*.65);if((this.roll=(this.roll||0)+this.speed*dt/R)>Math.PI*4){this.roll=0;snd.play('ow',.16+.5*d)}this.ui.danger(d);this.A.trauma=Math.max(this.A.trauma,.13+d*.26);
     if(Math.random()<dt*(6+d*26))this.puff(rnd(3,-3),.1,5.5-d*2,1,{v:2,up:3,s:.4+d*.3,vz:-this.speed*.9});
-    this.moveObstacles(dt);if(this.phase!=='run')return;this.chase(1-Math.exp(-dt*11));this.ui.clock(Math.max(0,TIME-this.t));
+    this.moveObstacles(dt);if(this.phase!=='run')return;this.stepRaid(dt);this.chase(1-Math.exp(-dt*11));this.ui.clock(Math.max(0,TIME-this.t));
     const left=TIME-this.t,sc=Math.ceil(left);if(sc!==this.lastS){this.lastS=sc;if(sc<=5&&sc>0){snd.play('tick');snd.level=3}}this.W.rotation.x=-PITCH*smooth(left,-.2,1.6);
     if(this.t>=TIME)this.win()}
 
   /* ---------- smushed ---------- */
   /** The last hit trips you: fly, faceplant, slide, look back... and the boulder arrives. */
   async smush(){const id=this.id,ok=()=>id===this.id,{fx,snd,ui,h}=this;this.phase='smush';this.stage='trip';const lasted=this.t,v0=this.speed,y0=h.y;ui.hud(false);ui.danger(0);snd.level=0;snd.rumble(.7);snd.crowd(.1);
-    for(const o of this.list)if(!o.gone)this.drop(o);this.shade.visible=false;this.rock.visible=true;const side=h.x>0?-1:1;this.cam(V(h.x+side*3.2,1.35,-6.6),V(h.x,1.15,1),0);this.hero.root.rotation.set(0,0,0);
+    this.endRaid();for(const o of this.list)if(!o.gone)this.drop(o);this.shade.visible=false;this.rock.visible=true;const side=h.x>0?-1:1;this.cam(V(h.x+side*3.2,1.35,-6.6),V(h.x,1.15,1),0);this.hero.root.rotation.set(0,0,0);
     snd.play('whoosh');snd.play('ow',.8);let hit=false,slid=false;await fx.tween(1950,(e,k)=>{if(!ok())return;const t=k*1.95,z=lerp(22,R*.95,k**1.25);
       this.speed=v0*Math.max(0,1-t/1.05)**1.4;h.y=t<.42?y0*(1-t/.42)+Math.sin(t/.42*Math.PI)*.75:Math.abs(Math.sin((t-.42)*11))*.22*Math.max(0,1-(t-.42)*3);
       if(!hit&&t>.42){hit=true;this.stage='slide';snd.play('bonk');snd.play('slide');this.A.trauma=.75;this.puff(h.x,.1,-.8,12,{v:3,up:2.5});this.spark(V(h.x,.3,-.9),24,[2,1.5,.5],{speed:4,up:3,s:.25})}
@@ -190,7 +220,7 @@ export class Run{
     const a=this.world(V(hd.m.position.x*.4+1.6,2.5+Math.max(0,hd.m.position.y)*.2,Math.min(-6,hd.m.position.z)-5.2)),b=this.world(V(hd.m.position.x*.6-.2,Math.max(.9,hd.m.position.y*.6),lerp(hd.m.position.z,K.position.z,.35)));this.camN++;const k=1-Math.exp(-dt*6);this.A.camPos.lerp(a,k);this.A.camLook.lerp(b,k*1.3>1?1:k*1.3)}
 
   /* ---------- he made it ---------- */
-  async win(){const id=this.id,ok=()=>id===this.id,{fx,snd,ui,h}=this;this.phase='won';this.act='dive';ui.hud(false);ui.danger(0);snd.level=0;for(const o of this.list)if(!o.fly)this.drop(o);this.shade.visible=false;this.keys.clear();h.vy=0;
+  async win(){const id=this.id,ok=()=>id===this.id,{fx,snd,ui,h}=this;this.endRaid();this.phase='won';this.act='dive';ui.hud(false);ui.danger(0);snd.level=0;for(const o of this.list)if(!o.fly)this.drop(o);this.shade.visible=false;this.keys.clear();h.vy=0;
     const x0=h.x,v0=this.speed;this.rock.visible=true;this.rock.position.set(0,R,17);ui.call('Safe!','#f0c061');snd.play('whoosh');this.W.rotation.x=0;
     this.cam(V(1.2,2.2,-12),V(1,1.4,0),0);this.cam(V(2.7,1.9,-10.4),V(.8,1.7,0),2000);fx.tween(1500,(e,k)=>{if(ok())this.speed=v0*(1-k)**2},t=>t);
     fx.tween(620,(e,k)=>{if(!ok())return;h.x=lerp(x0,2.9,k);h.y=Math.sin(k*Math.PI)*1.5},t=>t).then(()=>{if(ok()){h.y=0;this.puff(2.9,.1,0,12,{v:3});snd.play('bonk');this.act='lie'}});

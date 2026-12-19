@@ -3,7 +3,7 @@ const rnd=(a=1,b=0)=>b+Math.random()*(a-b);
 export class Sound{
   start(){if(this.c){this.c.resume();return}
     const c=this.c=new AudioContext();this.master=c.createGain();this.master.gain.value=this.muted?0:.85;
-    const lim=c.createDynamicsCompressor();lim.threshold.value=-10;lim.ratio.value=8;this.master.connect(lim).connect(c.destination);
+    const lim=c.createDynamicsCompressor();lim.threshold.value=-10;lim.ratio.value=8;const ff=this.farF=c.createBiquadFilter();ff.type='lowpass';ff.frequency.value=20000;this.master.connect(ff).connect(lim).connect(c.destination);this.near=lim;
     this.noise=c.createBuffer(1,c.sampleRate*4,c.sampleRate);const d=this.noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=rnd(1,-1);
     const ir=c.createBuffer(2,c.sampleRate*3.2,c.sampleRate);for(let ch=0;ch<2;ch++){const b=ir.getChannelData(ch);for(let i=0;i<b.length;i++)b[i]=rnd(1,-1)*(1-i/b.length)**3.2}
     const rv=c.createConvolver();rv.buffer=ir;this.wet=c.createGain();this.wet.gain.value=.5;this.wet.connect(rv).connect(this.master);
@@ -60,6 +60,25 @@ export class Sound{
   eerieCheer(v=1){const t=this.c.currentTime,o=this.out(2.2*v,1);for(let i=0;i<14;i++){const f=rnd(330,150);this.voice(f*.75,f*rnd(1.7,1.2),t+rnd(.6),rnd(2.2,1.2),[rnd(760,520),rnd(1500,1100)],.4,o)}
     for(let i=0;i<4;i++){const f=rnd(900,520);this.tone('sine',f,f*rnd(1.8,1.3),t+rnd(.9),.5,.05,1.1,o)}this.hiss('bandpass',700,1500,1,t,.5,.2,1.4,o)}
   peel(){const t=this.c.currentTime,o=this.out(.7,.2);this.hiss('bandpass',350,2400,5,t,.5,.8,.45,o);this.tone('sawtooth',90,420,t,.6,.12,.35,o)}
+  hit(i=0){const t=this.c.currentTime,o=this.out(.8,.3);this.tone('triangle',520*1.19**i,540*1.19**i,t,.002,.5,.16,o);this.tone('sine',1040*1.19**i,1050*1.19**i,t,.002,.25,.22,o);this.drum(t,.5)}
+  sting(){const t=this.c.currentTime,o=this.out(.55,.8);for(const[f,d]of[[220,0],[233,0],[330,.12],[349,.12],[440,.24],[466,.24]])this.tone('sawtooth',f,f*1.02,t+d,.01,.2,.5,o);this.drum(t,.9);this.drum(t+.24,.9)}
+  meow(v=1){const t=this.c.currentTime,o=this.out(1.5*v,.35);this.voice(430,720,t,.2,[500,1500],.8,o);this.voice(720,430,t+.16,.42,[900,1300],.9,o)}
+  yowl(){const t=this.c.currentTime,o=this.out(1.7,.5);this.voice(600,1150,t,.25,[800,1900],1,o);this.voice(1100,480,t+.2,.55,[1000,1700],1,o);this.hiss('bandpass',4200,2600,1.2,t,.05,.5,.5,o)}
+  purr(){const t=this.c.currentTime,o=this.out(1.1,.1);for(let i=0;i<34;i++)this.tone('sawtooth',52,44,t+i*.045,.006,.3,.035,o)}
+  crash(){for(let i=0;i<14;i++){const t=this.c.currentTime+i*.05+rnd(.05),o=this.out(.6,.4),f=rnd(900,350);this.tone('triangle',f,f*.6,t,.001,.6,.09,o);this.hiss('lowpass',2600,300,.7,t,.001,.4,.06,o)}this.slam(1)}
+  thwack(){const t=this.c.currentTime,o=this.out(1.1,.35);this.tone('sine',150,48,t,.002,1,.28,o);this.hiss('lowpass',1800,200,.8,t,.001,.9,.1,o);this.tone('square',310,120,t,.001,.2,.08,o)}
+  static(){const t=this.c.currentTime,o=this.out(.5,.1);this.hiss('bandpass',2600,1200,.5,t,.02,.8,.9,o);this.tone('square',60,60,t,.02,.4,.9,o);this.tone('sawtooth',1800,120,t,.01,.2,.5,o)}
+  whistleCall(){const t=this.c.currentTime,o=this.out(.5,1);this.tone('sine',1100,2300,t,.05,.7,.35,o);this.tone('sine',2300,1500,t+.42,.04,.7,.5,o)}
+  drip(){const t=this.c.currentTime;this.tone('sine',1500,260,t,.15,.16,.8,this.out(.7,.3))}
+  splatter(){const t=this.c.currentTime,o=this.out(1.2,.2);this.hiss('lowpass',2400,260,1.2,t,.004,1,.2,o);this.tone('sine',320,60,t,.003,.8,.18,o);this.hiss('bandpass',900,300,3,t+.1,.02,.5,.3,o)}
+  tinkle(){const t=this.c.currentTime,o=this.out(.6,.3);this.hiss('bandpass',3800,3000,1.6,t,.15,.4,1.5,o);for(let i=0;i<20;i++)this.tone('sine',rnd(2600,1500),1300,t+i*.075,.002,.1,.05,o)}
+  /** The game, when you have stopped paying attention to it. */
+  far(on){if(this.c)this.farF.frequency.setTargetAtTime(on?1100:20000,this.c.currentTime,on?.3:.05)}
+  lobby(v=1){const g=this.c.createGain();g.gain.value=this.muted?0:v;g.connect(this.near);const w=this.c.createGain();w.gain.value=.5;g.connect(w).connect(this.wet);return g}
+  harp(down){const t=this.c.currentTime,o=this.lobby(.5),n=[0,2,4,7,9,12,14,16,19,21,24,26,28,31,33,36];(down?n.reverse():n).forEach((k,i)=>{const f=262*2**(k/12);this.tone('triangle',f,f,t+i*.055,.004,.3,1.3,o);this.tone('sine',f*2,f*2,t+i*.055,.004,.12,.8,o)})}
+  choir(){const t=this.c.currentTime,o=this.lobby(.5);for(const[ch,d]of[[[262,330,392,523],0],[[294,349,440,587],2.6],[[262,330,392,659],5.2],[[247,294,392,587],7.4]])for(const f of ch)for(const x of[-5,5])this.voice(f*2**(x/1200),f*2**(x/1200),t+d,2.9,[620,1100],.11,o)}
+  giggle(){const t=this.c.currentTime,o=this.lobby(.9);[640,720,690,600].forEach((f,i)=>this.voice(f,f*.85,t+i*.12,.1,[700,1500],.5,o))}
+  kiss(){const t=this.c.currentTime,o=this.lobby(1);this.hiss('bandpass',1700,4200,4,t,.05,.6,.05,o);this.tone('sine',900,1900,t+.07,.004,.3,.06,o);this.harp()}
   portal(){const t=this.c.currentTime,o=this.out(.9,1);this.tone('sine',46,92,t,.5,.9,1.8,o);this.tone('sawtooth',55,220,t,.6,.16,1.4,o);this.tone('sawtooth',55.6,223,t,.6,.16,1.4,o);this.hiss('bandpass',240,2600,1.6,t,.7,.55,1.5,o);for(let i=0;i<16;i++)this.tone('triangle',rnd(1900,500),rnd(400,200),t+.15+i*.05,.002,.1,.14,o)}
   fall(){const t=this.c.currentTime,o=this.out(.8,.8);this.tone('sine',900,110,t,.05,.3,1,o);this.hiss('lowpass',1600,120,.7,t+.45,.05,.7,.6,o);this.tone('sine',80,28,t+.5,.01,.8,.7,o)}
   wind(){const t=this.c.currentTime,o=this.out(.9,.5);this.hiss('bandpass',500,1500,.8,t,.7,.75,1.9,o);this.hiss('highpass',2500,4200,.5,t+.2,.8,.16,1.4,o)}

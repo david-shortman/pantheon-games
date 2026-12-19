@@ -3,7 +3,7 @@
 // first visit to a host without the isolation headers: install the helper, then reload once so it can add them
 if(!crossOriginIsolated&&isSecureContext&&navigator.serviceWorker&&!sessionStorage.isolating){sessionStorage.isolating=1;navigator.serviceWorker.register('isolate.js').then(()=>navigator.serviceWorker.ready).then(()=>location.reload())}
 </script></head><body>
-<canvas id="stage"></canvas><div id="flash"></div><div id="shade"></div><div id="heat"></div>
+<canvas id="stage"></canvas><div id="ui"><div id="flash"></div><div id="shade"></div><div id="heat"></div>
 <header id="hud" class="hide">
   <section id="trial"><h2 id="pname"></h2><p id="goal"></p></section>
   <section id="clock" aria-label="Time left"></section>
@@ -14,7 +14,10 @@ if(!crossOriginIsolated&&isSecureContext&&navigator.serviceWorker&&!sessionStora
 <main id="hub" class="panel low hide"><button class="primary" id="spinBtn">SPIN</button><nav id="picks" class="row" aria-label="Pick a game"></nav></main>
 <main id="ready" class="panel hide"><h1></h1><p class="lede"></p><div id="levels" class="row" role="group" aria-label="Difficulty"></div><p id="auto" aria-live="off"></p></main>
 <main id="end" class="panel hide"><h1></h1><p class="lede"></p><button class="primary" id="hubBtn">Done</button></main>
+<div id="splats" aria-hidden="true"></div>
+<div id="qte" role="alert"><h2></h2><div class="ring"><div class="glyph"><b></b></div></div><p></p><div class="dots"></div></div>
 <footer id="keys" aria-hidden="true"></footer>
+</div>
 <dialog id="quit"><h2>Leave this game?</h2><div class="row"><button class="primary" id="stayBtn" autofocus>Keep playing</button><button id="leaveBtn">Leave</button></div></dialog>
 <dialog id="promo"><p>Your hoplite ascends. Become…</p><div class="row"></div></dialog>
 <script type="module" src="/src/main.js"></script></body></html>
