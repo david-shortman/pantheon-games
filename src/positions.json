@@ -1,0 +1,362 @@
+[
+ {
+  "name": "The Spark of Prometheus",
+  "tier": 1,
+  "fen": "rn1q3r/pbp1n2k/1p1bQ2p/8/3B2pP/8/PPP1NPP1/R3KB1R w KQ - 4 18",
+  "hint": "e6f7",
+  "unique": true,
+  "material": -2,
+  "pieces": 26
+ },
+ {
+  "name": "Hermes at the Crossroads",
+  "tier": 1,
+  "fen": "r1bq2kr/1p1pn1b1/2n1p1P1/p5Bp/P1ppN2N/2PB1Q2/1P4PP/R5K1 w - - 0 19",
+  "hint": "f3f7",
+  "unique": true,
+  "material": -6,
+  "pieces": 28
+ },
+ {
+  "name": "Cupbearer’s Gambit",
+  "tier": 1,
+  "fen": "r7/ppq4Q/2npkp2/4p1n1/P2PP3/5p2/1PP2P2/R1B1KB2 w Q - 0 19",
+  "hint": "d4d5",
+  "unique": true,
+  "material": 0,
+  "pieces": 22
+ },
+ {
+  "name": "The Golden Apple",
+  "tier": 1,
+  "fen": "6rk/r2nb1pp/p2p3N/q1p2p2/N7/1P2PP2/PBP3PP/R4RK1 w - - 0 28",
+  "hint": "h6f7",
+  "unique": true,
+  "material": -5,
+  "pieces": 25
+ },
+ {
+  "name": "Echo’s Last Word",
+  "tier": 1,
+  "fen": "2bq3r/r1pknBb1/ppn3p1/8/3P4/2P5/PP2Q1PP/RNB2RK1 w - - 0 21",
+  "hint": "e2e6",
+  "unique": true,
+  "material": -1,
+  "pieces": 25
+ },
+ {
+  "name": "Pandora’s Latch",
+  "tier": 1,
+  "fen": "r1bqkbnr/ppppp2p/n4p2/6p1/3P4/2P1P3/PP3PPP/RNBQKBNR w KQkq - 1 4",
+  "hint": "d1h5",
+  "unique": true,
+  "material": 0,
+  "pieces": 32
+ },
+ {
+  "name": "A Thread for Theseus",
+  "tier": 1,
+  "fen": "rn2qb1r/pp2k2p/2p2p2/3Q1b2/4p3/4B3/PPP2PPP/R3KB1R w KQ - 0 16",
+  "hint": "e3c5",
+  "unique": true,
+  "material": -3,
+  "pieces": 25
+ },
+ {
+  "name": "The Sandal of Jason",
+  "tier": 1,
+  "fen": "2r3R1/pb2k2p/n2qp3/1p2N3/3PP2P/1NP5/PP6/2K2R2 w - - 2 23",
+  "hint": "f1f7",
+  "unique": true,
+  "material": -2,
+  "pieces": 20
+ },
+ {
+  "name": "Narcissus Looks Away",
+  "tier": 1,
+  "fen": "2qkr3/1pp1p1bP/r1PN4/5b2/p1P1nP2/P7/1P4PP/RNB1KB1R w KQ - 0 17",
+  "hint": "d6f7",
+  "unique": true,
+  "material": -2,
+  "pieces": 26
+ },
+ {
+  "name": "The Owl Takes Wing",
+  "tier": 1,
+  "fen": "3rnk2/1p2bpp1/p1pp4/4q1P1/3QPP2/P4B2/1PP1N3/1K5R w - - 1 23",
+  "hint": "h1h8",
+  "unique": true,
+  "material": 0,
+  "pieces": 22
+ },
+ {
+  "name": "Medusa’s Mirror",
+  "tier": 2,
+  "fen": "rnbqkbnr/pp1pp1p1/7p/2p2p2/4P3/1P4P1/P1PP1P1P/RNBQKBNR w KQkq - 0 4",
+  "hint": "d1h5",
+  "unique": true,
+  "material": 0,
+  "pieces": 32
+ },
+ {
+  "name": "The Nemean Lion",
+  "tier": 2,
+  "fen": "rn2qbr1/pp5p/8/2ppkBQ1/4P3/2NP4/PPP2P1P/R1B1K3 w Q - 0 19",
+  "hint": "c1f4",
+  "unique": true,
+  "material": 0,
+  "pieces": 24
+ },
+ {
+  "name": "Wings of Icarus",
+  "tier": 2,
+  "fen": "r2q2k1/1ppbn3/p2p1QP1/2nPp3/1PP1P3/2N3N1/P1B2PP1/R1b1K3 w Q - 1 20",
+  "hint": "f6f7",
+  "unique": true,
+  "material": 0,
+  "pieces": 26
+ },
+ {
+  "name": "Arrow of Paris",
+  "tier": 2,
+  "fen": "r2q1rk1/1p1bppB1/6p1/p2pP3/3n2P1/2P1QN2/P1P2P2/2K2B1R w - - 0 22",
+  "hint": "h1h8",
+  "unique": true,
+  "material": -2,
+  "pieces": 24
+ },
+ {
+  "name": "The Ceryneian Hind",
+  "tier": 2,
+  "fen": "rn1b1kqr/1p3b1p/p4p2/P1P2N1Q/8/3B3P/1P3PP1/R2KR3 w - - 3 26",
+  "hint": "h5h6",
+  "unique": true,
+  "material": -1,
+  "pieces": 23
+ },
+ {
+  "name": "Bow of Artemis",
+  "tier": 2,
+  "fen": "r5k1/pqppr2R/np2p1nQ/5pN1/3Pb3/P1P5/P4P2/R1B1KB2 w Q - 2 19",
+  "hint": "h6g6",
+  "unique": true,
+  "material": -1,
+  "pieces": 25
+ },
+ {
+  "name": "Circe’s Cup",
+  "tier": 2,
+  "fen": "4rk1r/pp1P1pp1/1np4p/5B2/3B4/P4N2/P1P2PnP/2KR4 w - - 0 21",
+  "hint": "d4c5",
+  "unique": true,
+  "material": -2,
+  "pieces": 22
+ },
+ {
+  "name": "The Stymphalian Sky",
+  "tier": 2,
+  "fen": "r4r2/2pp1p2/4pk2/p6p/3PQN2/qP6/P1PB3P/1K4R1 w - - 2 25",
+  "hint": "f4d5",
+  "unique": true,
+  "material": 0,
+  "pieces": 20
+ },
+ {
+  "name": "Chariot of Helios",
+  "tier": 2,
+  "fen": "1r2kbQ1/1p2qn1p/1n3p2/1N6/pB2P2P/P7/2P5/2KR1B2 w - - 8 32",
+  "hint": "b5c7",
+  "unique": true,
+  "material": 0,
+  "pieces": 20
+ },
+ {
+  "name": "The Boar of Erymanthos",
+  "tier": 2,
+  "fen": "r2q1r1k/pbpp1p1p/2n2b1p/4PQ2/1p3N2/4P3/PPP2PPP/R3KB1R w KQ - 0 14",
+  "hint": "f1d3",
+  "unique": true,
+  "material": -2,
+  "pieces": 28
+ },
+ {
+  "name": "The Wooden Horse",
+  "tier": 3,
+  "fen": "q4r1k/1p2np1p/5N1Q/r1p1pb2/2Pp4/3P2P1/1R2PPB1/1R4K1 w - - 4 37",
+  "hint": "f6h5",
+  "unique": true,
+  "material": -1,
+  "pieces": 23
+ },
+ {
+  "name": "Labyrinth of Crete",
+  "tier": 3,
+  "fen": "r4k2/p1p2p1r/1pn2P2/3Np3/2n1P1Q1/q3B1Pp/P1P4P/3R1RK1 w - - 3 23",
+  "hint": "e3h6",
+  "unique": true,
+  "material": 0,
+  "pieces": 24
+ },
+ {
+  "name": "Scylla & Charybdis",
+  "tier": 3,
+  "fen": "r2q1k1r/pb4pp/p3Qp2/8/4P3/1P6/PBP3PP/1K5R w - - 0 23",
+  "hint": "b2a3",
+  "unique": true,
+  "material": -4,
+  "pieces": 20
+ },
+ {
+  "name": "The Lernaean Hydra",
+  "tier": 3,
+  "fen": "1k3b1r/R2p1pp1/1pr1b2p/1Np5/2P2Pn1/6KN/1P4BP/7R w - - 2 24",
+  "hint": "h1a1",
+  "unique": true,
+  "material": -2,
+  "pieces": 22
+ },
+ {
+  "name": "Wrath of Achilles",
+  "tier": 3,
+  "fen": "r2q1rk1/ppp1np2/5p2/3R1bNQ/4BP2/6Pp/PPP4P/2K4R w - - 2 21",
+  "hint": "e4f5",
+  "unique": true,
+  "material": 0,
+  "pieces": 24
+ },
+ {
+  "name": "The Cyclops’ Cave",
+  "tier": 3,
+  "fen": "rnbq1rk1/1p3p2/6pQ/p2pP1b1/3p3P/4P3/PPPB1PP1/R3K2R w KQ - 0 16",
+  "hint": "h4g5",
+  "unique": true,
+  "material": -4,
+  "pieces": 26
+ },
+ {
+  "name": "Seven Against Thebes",
+  "tier": 3,
+  "fen": "r2qkbQ1/p2p1p2/1p2b3/1Np1P1p1/6P1/2n2P1p/PP1B3P/R4RK1 w q - 1 23",
+  "hint": "b5d6",
+  "unique": true,
+  "material": 1,
+  "pieces": 25
+ },
+ {
+  "name": "The Shield of Ajax",
+  "tier": 3,
+  "fen": "r2q1r2/pp4bk/2p1Q3/2N3p1/3P4/P3PN2/1P2KPP1/R7 w - - 0 22",
+  "hint": "a1h1",
+  "unique": true,
+  "material": 0,
+  "pieces": 20
+ },
+ {
+  "name": "Song of the Sirens",
+  "tier": 3,
+  "fen": "r3r1k1/pq3pb1/1np1pB2/3p1p1p/3P3P/2P5/1PQ2P2/RN2K1R1 w Q - 2 20",
+  "hint": "g1g7",
+  "unique": true,
+  "material": -2,
+  "pieces": 24
+ },
+ {
+  "name": "The Golden Fleece",
+  "tier": 3,
+  "fen": "r4bnr/ppNb4/2n1pPk1/2p1B1Np/3P4/P6P/1qP1P1P1/R2QKB1R w KQ - 5 14",
+  "hint": "d1d3",
+  "unique": true,
+  "material": 2,
+  "pieces": 28
+ },
+ {
+  "name": "Judgment of Hades",
+  "tier": 4,
+  "fen": "2r2k1r/1p2pP2/pbp3QP/Pn5p/2p2B1P/5P1B/1P2N3/2Kq3R w - - 0 24",
+  "hint": "h1d1",
+  "unique": true,
+  "material": -2,
+  "pieces": 24
+ },
+ {
+  "name": "The Titanomachy",
+  "tier": 4,
+  "fen": "rk2qb1r/Rp1bp3/1P1p1n2/1N4p1/3P4/1Q6/1PP1NPp1/2B1K2R w K - 0 20",
+  "hint": "a7a8",
+  "unique": true,
+  "material": 0,
+  "pieces": 24
+ },
+ {
+  "name": "Cerberus Unchained",
+  "tier": 4,
+  "fen": "r1qbr1k1/1bn4p/2p1p1pB/Np1pP3/1P1P2Q1/2PB3P/6P1/R4RK1 w - - 1 28",
+  "hint": "d3g6",
+  "unique": true,
+  "material": 0,
+  "pieces": 26
+ },
+ {
+  "name": "Trident of Poseidon",
+  "tier": 4,
+  "fen": "r1b2k1r/2p5/p1P2q2/1p2P1p1/1P6/P6p/BBQ4P/3R2K1 w - - 0 31",
+  "hint": "e5f6",
+  "unique": true,
+  "material": -2,
+  "pieces": 20
+ },
+ {
+  "name": "The Fates Cut the Thread",
+  "tier": 4,
+  "fen": "4k1r1/1NQ2pb1/2n2n2/8/2BpP1pp/4q3/2P1N1PP/5RK1 w - - 2 24",
+  "hint": "g1h1",
+  "unique": true,
+  "material": 0,
+  "pieces": 20
+ },
+ {
+  "name": "Typhon Rises",
+  "tier": 4,
+  "fen": "r1bq1b1r/1pp3Bp/2k1B2n/p6Q/P3R3/1P1n3N/3P1PPP/RN4K1 w - - 3 16",
+  "hint": "h5b5",
+  "unique": true,
+  "material": 2,
+  "pieces": 26
+ },
+ {
+  "name": "Athena’s Stratagem",
+  "tier": 4,
+  "fen": "2b2k2/3pb2Q/2n2pr1/1pp5/r7/p3P3/2PP1PP1/B3K2R w K - 0 23",
+  "hint": "h7g6",
+  "unique": true,
+  "material": -2,
+  "pieces": 20
+ },
+ {
+  "name": "Thunder over Olympus",
+  "tier": 4,
+  "fen": "r2qkb2/1ppb2p1/p3pp2/3pN3/P2P1P2/2PPP3/6PP/2BQK2R w Kq - 0 17",
+  "hint": "d1h5",
+  "unique": true,
+  "material": 1,
+  "pieces": 25
+ },
+ {
+  "name": "The River Styx",
+  "tier": 4,
+  "fen": "1r5r/8/pp1NQ1q1/3Pp1k1/P1p5/1P6/2P1KPP1/R7 w - - 2 33",
+  "hint": "e6e5",
+  "unique": true,
+  "material": 0,
+  "pieces": 18
+ },
+ {
+  "name": "Throne of Zeus",
+  "tier": 4,
+  "fen": "r1bq1bnr/1ppp1kp1/p1n3Np/8/1PP3Q1/8/PB1PPPPP/R3KBNR w KQ - 21 17",
+  "hint": "g6h8",
+  "unique": true,
+  "material": 2,
+  "pieces": 30
+ }
+]

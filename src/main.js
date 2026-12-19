@@ -1,0 +1,200 @@
+import '@fontsource/cinzel/700.css';import '@fontsource/cinzel/900.css';import '@fontsource/alegreya-sans/500.css';import '@fontsource/alegreya-sans/700.css';import './style.css';
+import * as THREE from 'three';import {Chess} from 'chess.js';
+import {Arena,marbleTexture} from './arena.js';import {PieceFactory,GODS} from './pieces.js';import {FX,ease} from './fx.js';import {Sound} from './audio.js';import {Engine} from './engine.js';import {Wheel,GAMES} from './wheel.js';import {Run} from './sisyphus.js';import {Arcade} from './arcade.js';import {Portal} from './portal.js';import {Pad} from './pad.js';import positions from './positions.json';
+const $=s=>document.querySelector(s),store={get:(k,d)=>{try{return JSON.parse(localStorage['gods.'+k])??d}catch{return d}},set:(k,v)=>{localStorage['gods.'+k]=JSON.stringify(v)}};
+await Promise.all(['700 40px Cinzel','900 40px Cinzel'].map(f=>document.fonts.load(f)));
+const LIMITS=[60,120,180,180]; // seconds on the clock for mate in 1, 2, 3, 4
+const A=new Arena($('#stage')),fx=new FX(A),snd=new Sound(),engine=new Engine(),factory=new PieceFactory(marbleTexture()),wheel=new Wheel(A,fx,snd);
+const V=(x,y,z)=>new THREE.Vector3(x,y,z),sq=s=>V(s.charCodeAt(0)-100.5,0,4.5-+s[1]),name=(x,z)=>{const f=Math.round(x+3.5),r=Math.round(3.5-z);return f<0||f>7||r<0||r>7?null:'abcdefgh'[f]+(r+1)};
+const CAM={play:[V(0,10.8,10.3),V(0,0,-.4)],top:[V(0,14.6,.01),V(0,0,0)],hot:[V(0,9.5,8.3),V(0,0,-.1)],low:[V(-5.2,2.3,7.6),V(.4,.9,-1)],hub:[V(0,3.8,13.2),V(0,4.05,0)],spin:[V(0,4.6,12.4),V(0,4.75,0)],gate:[V(0,2.5,12.6),V(0,7.1,-12)]};
+let S={id:0,phase:'hub'},top=false,men=new Map();
+
+/* ---------- camera ---------- */
+let camTok=0;
+function cam([p,l],ms=1800,e=ease.io){const tok=++camTok,p0=A.camPos.clone(),l0=A.camLook.clone();return fx.tween(ms,k=>{if(tok!==camTok)return;A.camPos.lerpVectors(p0,p,k);A.camLook.lerpVectors(l0,l,k)},e)}
+function orbit(center,r,h,speed){const tok=++camTok,p0=A.camPos.clone(),l0=A.camLook.clone();let a=Math.atan2(p0.x-center.x,p0.z-center.z),t=0;
+  A.tickers.add(dt=>{if(tok!==camTok)return false;t+=dt;a+=dt*speed;const k=ease.io(Math.min(1,t/2.2));A.camPos.lerpVectors(p0,V(center.x+Math.sin(a)*r,h,center.z+Math.cos(a)*r),k);A.camLook.lerpVectors(l0,V(center.x,center.y,center.z),k)})}
+const home=()=>top?CAM.top:S.over?CAM.hot:CAM.play;
+
+/* ---------- square markers ---------- */
+const marks=new THREE.Group();A.scene.add(marks);
+const mGeo={fill:new THREE.PlaneGeometry(.98,.98),dot:new THREE.CircleGeometry(.17,32),ring:new THREE.RingGeometry(.38,.47,40)};
+function mark(s,kind,color,op,tag){const m=new THREE.Mesh(mGeo[kind],new THREE.MeshBasicMaterial({color,transparent:true,opacity:op,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.copy(sq(s)).setY(kind==='fill'?.006:.012);m.userData={tag,op};marks.add(m)}
+function unmark(...tags){for(const m of[...marks.children])if(tags.includes(m.userData.tag)){m.removeFromParent();m.material.dispose()}}
+A.tickers.add((dt,t)=>{for(const m of marks.children)if(['check','legal','hint'].includes(m.userData.tag))m.material.opacity=m.userData.op*(.72+.28*Math.sin(t*5))});
+
+// hovered square: warm on your own pieces and legal targets, faint elsewhere
+const hover=new THREE.Mesh(mGeo.fill,new THREE.MeshBasicMaterial({color:0xffc02e,transparent:true,opacity:0,depthWrite:false}));hover.rotation.x=-Math.PI/2;hover.position.y=.009;A.scene.add(hover);
+const hoverEdge=new THREE.Mesh(new THREE.RingGeometry(.6,.695,4,1,Math.PI/4),new THREE.MeshBasicMaterial({color:0xffd56a,transparent:true,opacity:0,depthWrite:false}));hoverEdge.rotation.x=-Math.PI/2;hoverEdge.position.y=.014;A.scene.add(hoverEdge);
+function showHover(s,hot){if(s){const p=sq(s);for(const m of[hover,hoverEdge]){m.position.x=p.x;m.position.z=p.z}}hover.material.opacity=s?(hot?.62:.26):0;hoverEdge.material.opacity=s?(hot?1:.6):0}
+
+/* ---------- HUD ---------- */
+function call(text,glow='#6f8cff'){const c=$('#call');c.textContent=text;c.style.setProperty('--glow',glow);c.classList.remove('go');void c.offsetWidth;c.classList.add('go')}
+let wT;function whisper(text,ms=2800){const w=$('#whisper');w.textContent=text;w.classList.add('on');clearTimeout(wT);if(ms)wT=setTimeout(()=>w.classList.remove('on'),ms)}
+function flash(c,o=.5){const f=$('#flash');f.style.setProperty('--c',c);f.animate([{opacity:o},{opacity:0}],{duration:800,easing:'ease-out'})}
+function favor(sc){const p=!sc?50:sc.type==='mate'?(sc.v>0?98-Math.min(sc.v,10):3):100/(1+Math.exp(-.00368*sc.v));$('#favor i').style.height=p+'%'}
+function hud(on){for(const s of['#hud','#favor'])$(s).classList.toggle('hide',!on)}
+const fmt=x=>{const s=Math.ceil(x);return `${s/60|0}:${String(s%60).padStart(2,'0')}`};
+function clock(){const c=$('#clock');const s=Math.ceil(S.left);c.textContent=fmt(Math.max(0,s));c.className=s<=20?'low':''}
+const goal=n=>`Checkmate in ${n} ${n===1?'move':'moves'}`;
+
+/* ---------- pieces ---------- */
+function clear(){for(const p of men.values())p.removeFromParent();men.clear();unmark('sel','legal','last','check','hint')}
+async function setup(fen,drop=true){clear();const list=new Chess(fen).board().flat().filter(Boolean),all=[];
+  list.sort((a,b)=>(a.color===b.color?0:a.color==='b'?-1:1)||'pnbrqk'.indexOf(a.type)-'pnbrqk'.indexOf(b.type));
+  list.forEach((p,i)=>{const m=factory.make(p.color,p.type),at=sq(p.square);if(p.type==='k'&&p.color==='b')m.add(m.userData.fire=A.crownFire(1.62));m.position.copy(at);A.scene.add(m);men.set(p.square,m);
+    if(drop){m.position.y=14;all.push(fx.wait(i*55).then(()=>fx.tween(330,k=>{m.position.y=14*(1-k)},ease.in)).then(()=>{if(m.parent){fx.dust(at,8,.6);A.trauma=Math.max(A.trauma,.22);if(i%2===0||i===list.length-1)snd.play('slam',.22)}}))}});
+  await Promise.all(all)}
+function pose(s,y){const m=men.get(s);if(m)fx.tween(130,k=>{m.position.y+=(y-m.position.y)*k},ease.out)}
+/** Animate one move with its full theatre. `m` is a chess.js verbose move already applied to the rules board. */
+async function perform(m){
+  const id=S.id,w=m.color==='w',p=men.get(m.from),a=p.position.clone(),b=sq(m.to);men.delete(m.from);
+  const capSq=m.isEnPassant()?m.to[0]+m.from[1]:m.to,victim=m.captured?men.get(capSq):null;if(victim)men.delete(capSq);men.set(m.to,p);
+  unmark('sel','legal','last','check','hint');mark(m.from,'fill',0x6fa0ff,.26,'last');mark(m.to,'fill',0x6fa0ff,.36,'last');
+  snd.play('whoosh');const hi=m.piece==='n'||victim?2.1:1.0,dist=a.distanceTo(b);
+  const fly=fx.tween(330+dist*35,k=>{p.position.lerpVectors(a,b,k);p.position.y=a.y*(1-k)+Math.sin(k*Math.PI)*hi;p.rotation.x=Math.sin(k*Math.PI)*(w?-.16:.16)},ease.io);
+  if(m.isKingsideCastle()||m.isQueensideCastle()){const r=m.from[1],[f,t]=m.isKingsideCastle()?['h','f']:['a','d'],k=men.get(f+r),ka=sq(f+r),kb=sq(t+r);men.delete(f+r);men.set(t+r,k);fx.tween(480,e=>{k.position.lerpVectors(ka,kb,e);k.position.y=Math.sin(e*Math.PI)*.4})}
+  await fly;if(id!==S.id)return;p.position.copy(b);p.rotation.x=0;
+  if(victim){victim.removeFromParent();fx.shatter(b,victim.userData.c,victim.userData.t==='q'?130:80);snd.play('shatter');
+    if(w){fx.lightning(b,{big:'qr'.includes(m.captured)?1.25:.85});snd.play('thunder',.75);snd.roar(1.6,.3)}else{fx.hellfire(b);fx.lightning(b,{hell:true,big:.8});snd.play('hell');flash('#1452a0',.4);snd.play('hoot',.6)}
+    A.hype.value=Math.max(A.hype.value,.8)}
+  else{fx.dust(b);fx.ring(b,w?0xffd98a:0xff6a3a,1.4,450);A.trauma=Math.max(A.trauma,.3)}
+  snd.play('slam',victim?1:.7);
+  if(m.promotion){const q=factory.make(m.color,m.promotion);q.position.copy(b);p.removeFromParent();A.scene.add(q);men.set(m.to,q);fx.lightning(b,{big:1.2,hell:!w});fx.burst(b,80,[1.6,1.1,.3],{up:5});snd.play('thunder',.8);call('Ascension','#f0c061')}
+  await fx.wait(victim?430:170)}
+
+/* ---------- flow ---------- */
+const ODDS=[.42,.42,.11,.05]; // chance of mate in 1, 2, 3, 4
+function pick(){const seen=new Set(store.get('seen',[]));let x=Math.random(),tier=1;while(tier<4&&(x-=ODDS[tier-1])>=0)tier++;
+  const pool=positions.filter(p=>p.tier===tier);let fresh=pool.filter(p=>!seen.has(p.name));if(!fresh.length){pool.forEach(p=>seen.delete(p.name));fresh=pool}
+  const p=fresh[Math.random()*fresh.length|0];seen.add(p.name);store.set('seen',[...seen]);return p}
+const panel=id=>{for(const p of['hub','ready','end'])$('#'+p).classList.toggle('hide',p!==id);if(id)setTimeout(()=>{const p=$('#'+id);if(!p.classList.contains('hide'))p.querySelector('button').focus({preventScroll:true})},80)}; // a panel cannot take focus until its fade has begun
+/* 1. hub: one button */
+function hub(){const was=S.phase,far=run.phase!=='off';portal.close();run.stop();const up=arcade.stop();if(far){A.camPos.set(0,1.1,3.4);A.camLook.set(0,3.4,-9);fx.ring(V(0,.06,0),0x7fc0ff,4.5,900);snd.play('whoosh')} // climb back out of the dais
+  document.body.classList.remove('over');S={id:S.id+1,phase:'hub'};engine.stop();$('#promo').close();hud(false);showHover(null);clear();$('#whisper').classList.remove('on');snd.level=0;snd.crowd(.2);A.hypeTarget=.2;was==='hub'?wheel.show(true):wheel.rise(up?420:120);panel('hub');cam(CAM.hub,1600)}
+/* 2. the wheel picks a game and the camera dives into it */
+async function challenge(pick){if(S.phase!=='hub')return;snd.start();const id=S.id+1;S={id,phase:'spin'};panel(null);snd.level=3;snd.crowd(.6);A.hypeTarget=.6;snd.play('whoosh');cam(CAM.spin,1500);
+  const game=pick??await wheel.spin();if(id!==S.id)return;
+  snd.level=0;A.hypeTarget=1;snd.crowd(.9);const at=V(0,wheel.group.position.y+2.3,.3);fx.lightning(V(0,0,1.2),{big:1});snd.play('thunder',.8);snd.roar(2.5,.5);
+  await fx.wait(pick?350:1100);if(id!==S.id)return;if(game.id==='run')return runPortal();wheel.sink();A.hypeTarget=.3;snd.crowd(.3); // one unbroken shot: the wheel drops away and the next thing is simply there
+  games[game.id](true)}
+/* 3. ready gate: the board stays empty so nobody gets to think early */
+function chessGate(){const pos=pick();S={id:S.id+1,phase:'ready',pos};$('#ready h1').textContent='Athena’s Gambit';$('#ready .lede').textContent=`${pos.name}: ${goal(pos.tier).toLowerCase()}. You are the white pieces.`;snd.play('horn');cam(CAM.gate,2600).then(()=>{});setTimeout(()=>S.phase==='ready'&&panel('ready'),2100)}
+/* Sisyphus lives on the far side of a hole in the dais */
+async function runPortal(){const id=S.id;A.hypeTarget=.6;run.gate(true);await portal.enter({scene:run.scene,eye:run.eye,look:run.look,wheel,cam,swap:()=>run.show()});if(id!==S.id)return;A.trauma=.45;snd.play('slam',.5);runReady()}
+function runGate(){run.gate();runReady()}
+function runReady(){S={id:S.id+1,phase:'ready',start:startRun};$('#ready h1').textContent='Meet Sisyphus';$('#ready .lede').textContent='You came to watch him push. Survive the next 30 seconds. Left and right to dodge, up to jump, down to duck.';A.hypeTarget=.3;snd.play('horn');setTimeout(()=>S.start===startRun&&S.phase==='ready'&&panel('ready'),700)}
+function startRun(){snd.start();S={id:S.id+1,phase:'run'};panel(null);$('#pname').textContent='Tourist';$('#goal').textContent='Stay ahead of the boulder';$('#foeline').textContent='Cheating';S.left=30;clock();run.begin()}
+const alive=()=>S.phase==='run';
+const run=new Run(A,fx,snd,{call,whisper,flash,hud:on=>$('#hud').classList.toggle('hide',!on),start(){$('#hud').classList.remove('hide')},danger:d=>{$('#heat').style.opacity=d>.02?Math.min(1,d*1.1):''},
+  clock(s){S.left=s;const c=$('#clock');c.textContent=fmt(s);c.className=s<=5?'low':''},end(a,b){if(!alive())return;S.phase='over';$('#end h1').textContent=a;$('#end .lede').textContent=b;panel('end')}});
+const arcade=new Arcade(A,fx,snd,marbleTexture(),{cam,end(a,b){if(S.phase!=='mino')return;S.phase='over';$('#end h1').textContent=a;$('#end .lede').textContent=b;panel('end');cam(arcade.view.end,2200)}});
+function minoGate(drop){S={id:S.id+1,phase:'ready',start:startMino};$('#ready h1').textContent='Minotaur';$('#ready .lede').textContent='Eat every lost soul in 45 seconds. Dodge the slingers, or drink a potion and trample them.';cam(arcade.view.gate,1900);fx.wait(drop?520:0).then(()=>{if(S.start!==startMino||S.phase!=='ready')return;arcade.gate(drop);fx.wait(drop?1750:1500).then(()=>S.phase==='ready'&&S.start===startMino&&panel('ready'))})}
+function startMino(){snd.start();S={id:S.id+1,phase:'mino'};panel(null);snd.level=0;snd.crowd(.15);A.hypeTarget=.3;arcade.begin()}
+addEventListener('resize',()=>S.phase==='mino'&&arcade.phase==='play'&&cam(arcade.view.play,300));
+const portal=new Portal(A,fx,snd);setTimeout(()=>portal.warm(run.scene),1500);
+const games={chess:chessGate,run:runGate,mino:minoGate};
+/* 4. play */
+async function begin(pos){
+  snd.start();engine.stop();const id=S.id+1;S={id,pos,phase:'intro',g:new Chess(pos.fen),left:LIMITS[pos.tier-1],mate:pos.tier,sel:null,moves:0};
+  document.body.classList.remove('over');wheel.show(false);panel(null);hud(false);$('#pname').textContent=pos.name;$('#goal').textContent=goal(pos.tier);$('#foeline').textContent='Waiting for your move';favor({type:'mate',v:pos.tier});clock();
+  A.hypeTarget=.35;snd.level=0;snd.crowd(.35);snd.play('intro');cam(CAM.low,1300);
+  await setup(pos.fen);if(id!==S.id)return;
+  await cam(home(),1200);if(id!==S.id)return;
+  hud(true);call('Mate in '+pos.tier);snd.play('thunder',.6);A.flash.value=.5;snd.roar(2,.35);if(S.g.inCheck())mark(kingSq('w'),'fill',0xff2a10,.6,'check');
+  S.phase='you';snd.level=1;cur=kingSq('w')}
+const kingSq=c=>S.g.board().flat().find(p=>p?.type==='k'&&p.color===c).square;
+async function after(m){ // shared: check / game end. Returns true when the game is over.
+  const g=S.g;if(g.isCheckmate()){await finish(m.color==='w'?'win':'mate');return true}
+  if(g.isDraw()||g.isGameOver()){await finish(g.isStalemate()?'stalemate':'draw');return true}
+  if(g.inCheck()){const k=kingSq(g.turn());mark(k,'fill',0xff2a10,.65,'check');snd.play('check');flash(g.turn()==='w'?'#b01c0c':'#3a55c0',.4);call('Check',g.turn()==='w'?'#ff4a1a':'#6f8cff');A.trauma=Math.max(A.trauma,.45);fx.ring(sq(k),0xff3a1a,2,800)}
+  return false}
+async function play(mv){
+  const id=S.id,m=S.g.move(mv);S.phase='busy';S.sel=null;S.moves++;await perform(m);if(id!==S.id||await after(m)||id!==S.id)return;
+  S.phase='foe';$('#foeline').textContent='Athena is thinking…';A.hypeTarget=.2;snd.crowd(.2);
+  const [r]=await Promise.all([engine.search(S.g.fen()),fx.wait(900)]);if(id!==S.id)return;
+  const was=S.mate,sc=r.score;S.mate=sc?.type==='mate'&&sc.v>0?sc.v:0;if(sc)favor(sc);
+  const em=S.g.move({from:r.move.slice(0,2),to:r.move.slice(2,4),promotion:r.move[4]});S.phase='busy';await perform(em);if(id!==S.id||await after(em)||id!==S.id)return;
+  if(S.mate){$('#goal').textContent=goal(S.mate);whisper(S.mate<was?`The crowd can feel it. ${goal(S.mate)}.`:`You still have him. ${goal(S.mate)}.`);A.hypeTarget=.55;snd.play('eerieCheer',.75)}
+  else{$('#goal').textContent='Find a new checkmate';if(was){snd.play('slip');snd.play('boo',.9);snd.play('hissing',.8);whisper('Athena saw that coming. The mate is gone.',3800);A.hypeTarget=.12}else A.hypeTarget=.3}
+  if(S.over){$('#goal').textContent=S.mate?`Overtime: mate in ${S.mate}`:'Overtime: any checkmate wins';A.hypeTarget=.75}else if(S.moves>=S.pos.tier)overtime();
+  snd.crowd(A.hypeTarget);$('#foeline').textContent='Waiting for your move';S.phase='you'}
+/* the fallen king: lightning strikes, a held breath, then he blows away as black dust */
+async function fall(k,at,hell){const id=S.id,p=men.get(k);A.hypeTarget=0;snd.crowd(0);
+  fx.lightning(at,{big:1.6,hell});snd.play('thunder',1);if(hell)snd.play('hell');await fx.wait(900);if(id!==S.id||!p)return;
+  snd.play('dust');const c=A.camPos.clone(),l=A.camLook.clone();cam([c.lerp(l,.2),l.add(V(.35,.15,0))],3600);
+  if(p.userData.fire)p.userData.fire.visible=false;await fx.disintegrate(p);men.delete(k);if(id===S.id)await fx.wait(650)}
+async function finish(kind){
+  const id=S.id;S.phase='over';document.body.classList.remove('over');showHover(null);S.sel=null;snd.level=0;hud(false);$('#whisper').classList.remove('on');$('#tip').classList.remove('on');unmark('sel','legal','hint');
+  const win=kind==='win',k=kingSq(win?'b':'w'),at=sq(k);
+  if(win){A.hypeTarget=1;snd.crowd(1);cam([V(at.x*.6+2.6,3.1,at.z+5.6),V(at.x,.8,at.z)],900);await fx.wait(850);if(id!==S.id)return;
+    await fall(k,at,false);if(id!==S.id)return;call('Checkmate','#f0c061');snd.play('victory');fx.laurels();
+    setTimeout(()=>id===S.id&&fx.laurels(220),2200)}
+  else{A.hypeTarget=.05;snd.crowd(.05);flash('#8a0f06',.75);snd.play('defeat');if(kind==='mate'||kind==='time'||kind==='yield'){cam([V(at.x*.6-2.4,2.8,at.z+4.6),V(at.x,.8,at.z)],1100);await fx.wait(900);if(id!==S.id)return;
+      await fall(k,at,true);if(id!==S.id)return;call(kind==='time'?'Time is up':kind==='yield'?'You yield':'Checkmate','#3a9cff')}
+    else call(kind==='stalemate'?'Stalemate':'Draw','#8a8aa8')}
+  await fx.wait(2400);if(id!==S.id)return;orbit(V(0,3.4,0),11,3.6,.11);
+  const n=S.moves,T={win:['Athena concedes',`Checkmate in ${n} ${n===1?'move':'moves'}, with ${fmt(S.left)} left on the clock.`],mate:['Outwitted','Athena found checkmate first.'],time:['Class dismissed','Your time ran out.'],yield:['You yield','The crowd has seen enough.'],stalemate:['Stalemate','Athena has no legal move but is not in check, so nobody wins.'],draw:['A bloodless draw','Neither side can win from here. The crowd wanted a checkmate.']}[kind];
+  $('#end h1').textContent=T[0];$('#end .lede').textContent=T[1];panel('end')}
+/* ---------- input ---------- */
+const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();let down=null,hov=null;
+function squareAt(e){mouse.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);ray.setFromCamera(mouse,A.camera);
+  const legal=S.sel?S.legal:null,h=ray.intersectObjects([...men.values()].map(p=>p.userData.hit))[0],pt=ray.intersectObject(A.top)[0];
+  let a=null;if(h)for(const[s,p]of men)if(p.userData.hit===h.object)a=s;const b=pt?name(pt.point.x,pt.point.z):null;
+  if(legal){if(a&&legal.has(a))return a;if(b&&legal.has(b))return b}return a&&(S.g?.get(a)?.color==='w'||!b)?a:b??a}
+function select(s){if(S.sel)pose(S.sel,0);unmark('sel','legal');S.sel=s;if(!s)return;S.legal=new Set();pose(s,.28);mark(s,'fill',0xffc94a,.55,'sel');snd.play('select');
+  for(const m of S.g.moves({square:s,verbose:true})){if(S.legal.has(m.to))continue;S.legal.add(m.to);m.captured?mark(m.to,'ring',0xff4020,1,'legal'):mark(m.to,'dot',0xffe9a8,.9,'legal')}
+  if(!S.legal.size)whisper(S.g.inCheck()?'Your king is in check. That piece cannot save him.':'That piece has no legal move.',1800)}
+async function tryMove(to){const from=S.sel,ms=S.g.moves({square:from,verbose:true}).filter(m=>m.to===to);let promotion;
+  if(ms[0].promotion){const id=S.id,d=$('#promo'),row=d.querySelector('.row');S.phase='promo';promotion=await new Promise(r=>{row.replaceChildren(...['q','n','r','b'].map(t=>{const b=document.createElement('button');b.textContent=GODS.w[t].join(', ');b.onclick=()=>{d.close();r(t)};return b}));d.oncancel=()=>r(null);d.showModal()});
+    if(id!==S.id||S.phase!=='promo')return;S.phase='you';if(!promotion)return select(null)}
+  play({from,to,promotion})}
+const stage=$('#stage');
+stage.addEventListener('pointerdown',e=>{if(S.phase!=='you')return;const s=squareAt(e);down=s;if(!s)return select(null);
+  if(S.sel&&S.legal.has(s)){down=null;return tryMove(s)}
+  if(S.g.get(s)?.color==='w')select(s===S.sel?null:s);else{if(S.sel)snd.play('deny');select(null)}});
+stage.addEventListener('pointerup',e=>{if(S.phase!=='you'||!S.sel||!down)return;const s=squareAt(e);if(s&&s!==down&&S.legal.has(s))tryMove(s);down=null});
+stage.addEventListener('pointermove',e=>{const tip=$('#tip');if(!['you','foe'].includes(S.phase)){tip.classList.remove('on');showHover(null);return}const s=squareAt(e),p=s&&men.get(s);showHover(s,S.phase==='you'&&(p?.userData.c==='w'||!!S.sel&&S.legal.has(s)));
+  stage.style.cursor=S.phase==='you'&&(p?.userData.c==='w'||S.sel&&S.legal.has(s))?'pointer':'default';
+  if(s!==hov){hov=s;if(p&&p.userData.c==='w'&&S.phase==='you')snd.play('hover')}
+  if(p){const[a,b]=GODS[p.userData.c][p.userData.t];tip.innerHTML=`<b>${a}</b> ${b}`;}tip.classList.toggle('on',!!p)});
+// host-only shortcuts, deliberately not shown on screen
+stage.addEventListener('pointerleave',()=>{showHover(null);$('#tip').classList.remove('on')});
+const keys={v(){top=!top;if(['you','foe','busy'].includes(S.phase))cam(home(),900)},m(){snd.setMuted(!snd.muted)},f(){if(document.fullscreenElement){byKey=true;document.exitFullscreen()}else document.documentElement.requestFullscreen().then(()=>navigator.keyboard?.lock?.(['Escape'])).catch(()=>{})},Q:hub};
+let byKey=false;const quit=$('#quit');
+/* Esc freezes everything and asks. Esc again, or Keep playing, carries on from the same instant. */
+function askLeave(){if(quit.open||$('#promo').open||S.phase==='hub')return;if(S.phase==='over'&&!$('#end').classList.contains('hide'))return hub();A.pause(true);snd.c?.suspend();quit.showModal()}
+function carryOn(){if(A.frozen==null)return;A.pause(false);snd.c?.resume()}
+quit.addEventListener('close',carryOn);$('#stayBtn').onclick=()=>quit.close();$('#leaveBtn').onclick=()=>{quit.close();carryOn();hub()};
+// browsers that keep Esc for leaving full screen still get the question
+document.addEventListener('fullscreenchange',()=>{if(document.fullscreenElement)return;if(!byKey)askLeave();byKey=false});
+addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||e.repeat||quit.open)return;if(e.key==='Escape'&&!$('#promo').open){e.preventDefault();return askLeave()}keys[e.key]?.()});
+$('#spinBtn').onclick=()=>challenge();for(const g of GAMES){const b=document.createElement('button');b.textContent=g.title??g.name;b.onclick=()=>challenge(g);$('#picks').append(b)}$('#readyBtn').onclick=()=>S.phase==='ready'&&(S.start?S.start():begin(S.pos));$('#hubBtn').onclick=hub;
+/* the restless dead: cheers while your mate is alive, mostly boos and hisses once you have lost it */
+let heckle=A.now()+9000;A.tickers.add(()=>{const n=A.now();if(n<heckle)return;heckle=n+6000+Math.random()*8000;if(!['you','foe'].includes(S.phase))return;
+  const r=Math.random(),v=.35+Math.random()*.3;if(r<(S.mate?.6:.15)){snd.play('eerieCheer',v);A.hype.value=Math.max(A.hype.value,.6)}else snd.play(Math.random()<.5?'boo':'hissing',v)});
+/* the burning king carries his own light; the owls watch whatever you point at */
+A.tickers.add((dt,t)=>{let k=null;for(const p of men.values())if(p.userData.fire?.visible)k=p;const L=fx.kingLight;if(k){L.position.copy(k.position);L.position.y+=2.1}L.intensity=k?11+2*Math.sin(t*11)+1.5*Math.sin(t*27):0;
+  A.hall.awake=S.phase==='foe'||!!S.over||S.phase==='ready';if(hov)A.academy.look.copy(sq(hov));else if(S.phase==='hub'||S.phase==='spin'||S.phase==='ready')A.academy.look.copy(A.camPos)});
+/* overtime: out of moves but still alive, so everything tightens */
+function overtime(){S.over=true;$('#goal').textContent=S.mate?`Overtime: mate in ${S.mate}`:'Overtime: any checkmate wins';document.body.classList.add('over');call('Overtime','#ff5a1a');whisper(`That was your ${S.pos.tier===1?'one move':S.pos.tier+' moves'}. The clock now runs 30% faster.`,4500);
+  flash('#c23a10',.6);A.trauma=.8;A.hypeTarget=.75;snd.level=3;snd.play('horn',[110,116.5,164.8],1.8,.4);snd.play('thunder',.7);cam(home(),1600)}
+/* the sand only falls on the player's turn */
+let lastS=0;A.tickers.add(()=>{const now=A.now(),dt=(now-(A._ct||now))/1000;A._ct=now;if(!['you','promo'].includes(S.phase))return;S.left-=Math.min(dt,1)*(S.over?1.3:1);const s=Math.ceil(S.left);if(s!==lastS){lastS=s;clock();snd.level=S.over||s<=20?3:s<=60?2:1;if(S.over&&s>20)snd.play('heartbeat');if(s<=20)snd.play('tick')}
+  if(S.left<=0){S.left=0;$('#promo').close();select(null);finish('time')}});
+/* ---------- controller ---------- */
+let cur='e2';const own=s=>S.g?.get(s)?.color==='w',open=d=>d.open&&d;
+const board={
+  move(dx,dy){const f='abcdefgh'.indexOf(cur[0])+dx,r=+cur[1]-dy;if(f<0||f>7||r<1||r>8)return;cur='abcdefgh'[f]+r;snd.play('hover')},
+  pick(){if(S.phase!=='you')return;if(S.sel&&S.legal.has(cur))return tryMove(cur);if(own(cur))select(cur===S.sel?null:cur);else{snd.play('deny');select(null)}},
+  cancel(){if(S.phase==='you'&&S.sel){cur=S.sel;select(null)}},
+  // shoulder buttons hop between the pieces that can move, or between a chosen piece's moves
+  cycle(n){if(S.phase!=='you')return;const l=(S.sel?[...S.legal]:[...new Set(S.g.moves({verbose:true}).map(m=>m.from))]).sort((a,b)=>a[0].localeCompare(b[0])||a[1]-b[1]);if(!l.length)return;const i=l.indexOf(cur);cur=l[((i<0?(n>0?-1:0):i)+n+l.length)%l.length];snd.play('hover')}};
+const pad=new Pad({board:()=>['you','foe','busy','intro'].includes(S.phase)&&A.frozen==null?board:null,tick:()=>snd.play('hover'),leave:askLeave,
+  menu:()=>open(quit)||open($('#promo'))||['hub','ready','end'].map(i=>$('#'+i)).find(p=>!p.classList.contains('hide'))||null,
+  back(m){if(m===quit)quit.close();else if(m.id==='promo'){m.dispatchEvent(new Event('cancel'));m.close()}else if(m.id!=='hub')askLeave()},
+  used(v){arcade.game.pad=v;if(v){snd.start();if(S.phase==='hub'&&!$('#hub').contains(document.activeElement))$('#spinBtn').focus();if(snd.c.state!=='running')setTimeout(()=>snd.c.state!=='running'&&!A.frozen&&(()=>{const w=$('#whisper');w.classList.add('high');whisper('Click the page once to turn the sound on',5000);setTimeout(()=>w.classList.remove('high'),5500)})(),600)}else{showHover(null);$('#tip').classList.remove('on')}}});
+let padOn=false;A.tickers.add(()=>{const v=pad.active&&S.phase==='you';if(v){showHover(cur,own(cur)||!!S.sel&&S.legal.has(cur));hov=cur;const p=men.get(cur),tip=$('#tip');if(p){const[a,b]=GODS[p.userData.c][p.userData.t];tip.innerHTML=`<b>${a}</b> ${b}`}tip.classList.toggle('on',!!p)}else if(padOn){showHover(null);$('#tip').classList.remove('on')}padOn=v});
+engine.ready.then(()=>{if(!engine.full)console.warn('Lite engine in use: run through npm start for full strength')});
+A.camPos.set(0,7,21);hub();cam(CAM.hub,3000,ease.out);
+if(import.meta.env.DEV)window.__g={get S(){return S},play,begin,positions,engine,A,fx,men,hub,challenge,cam,CAM,wheel,snd,finish,pick,overtime,run,games,arcade,portal,pad,get cur(){return cur}};

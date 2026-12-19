@@ -1,0 +1,5 @@
+<!doctype html><body style="background:#443a72;margin:10px"><script type="module">
+import {MINO,SOULS,HEROES,POTION,GIGA,HEART} from '/src/minotaur-sprites.js';
+const add=c=>{c.style.cssText=`width:${c.width*5}px;image-rendering:pixelated;margin:4px`;document.body.append(c)};
+for(const k of['ndown0','ndownO1','nside0','nsideO1','nleftO0','nup0'])add(MINO[k]);for(const k of['down0','downO1','side0','sideO1','leftO0','up0'])add(GIGA[k]);for(const h of HEROES){add(h.run[0]);add(h.run[1])}add(HEROES[0].scared[0]);add(HEROES[0].blink[0]);add(HEROES[1].helmet);for(const t of SOULS){add(t.calm);add(t.eek);add(t.walk);}POTION.forEach(add);add(HEART);
+import {Minotaur} from '/src/minotaur.js';const G=window.G=new Minotaur(()=>{});G.update(.016);G.canvas.style.cssText='width:960px;image-rendering:pixelated;display:block';document.body.append(G.canvas)</script>

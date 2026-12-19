@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pantheon Games</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M19 2 7 18h7l-3 12 14-17h-8z' fill='%23e7b04a'/></svg>"><script>
+// first visit to a host without the isolation headers: install the helper, then reload once so it can add them
+if(!crossOriginIsolated&&isSecureContext&&navigator.serviceWorker&&!sessionStorage.isolating){sessionStorage.isolating=1;navigator.serviceWorker.register('isolate.js').then(()=>navigator.serviceWorker.ready).then(()=>location.reload())}
+</script></head><body>
+<canvas id="stage"></canvas><div id="flash"></div><div id="shade"></div><div id="heat"></div>
+<header id="hud" class="hide">
+  <section id="trial"><h2 id="pname"></h2><p id="goal"></p></section>
+  <section id="clock" aria-label="Time left"></section>
+  <section id="foe"><h2>Athena</h2><p id="foeline">Stockfish 19, full strength</p></section>
+</header>
+<aside id="favor" class="hide" aria-label="Who is winning"><span>Zeus</span><div><i></i></div><span>Athena</span></aside>
+<div id="call" aria-live="assertive"></div><div id="whisper" aria-live="polite"></div><div id="tip"></div>
+<main id="hub" class="panel low hide"><button class="primary" id="spinBtn">SPIN</button><nav id="picks" class="row" aria-label="Pick a game"></nav></main>
+<main id="ready" class="panel hide"><h1></h1><p class="lede"></p><button class="primary" id="readyBtn">Ready</button></main>
+<main id="end" class="panel hide"><h1></h1><p class="lede"></p><button class="primary" id="hubBtn">Done</button></main>
+<dialog id="quit"><h2>Leave this game?</h2><div class="row"><button class="primary" id="stayBtn" autofocus>Keep playing</button><button id="leaveBtn">Leave</button></div></dialog>
+<dialog id="promo"><p>Your hoplite ascends. Become…</p><div class="row"></div></dialog>
+<script type="module" src="/src/main.js"></script></body></html>

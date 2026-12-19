@@ -1,0 +1,29 @@
+# Pantheon Games
+
+**Play it: https://david-shortman.github.io/pantheon-games/** (best in Chrome on a computer; the first chess move waits for a 96 MB engine download)
+
+Party minigame hub. SPIN lets a 3D wheel pick the game, or pick one with the buttons below it. Ready starts it.
+
+    npm install   # first time only
+    npm start     # opens http://localhost:5199, works offline
+
+Controllers: plug in and press a button. Stick or d-pad moves, A (or the bottom button) chooses, B goes back, + pauses. In chess, L and R hop between pieces or moves. On the mountain, A also jumps and B ducks. `npm start` runs tools/pad/wake.swift, which a Switch 2 Pro Controller needs over USB.
+
+`Esc` pauses any game and asks before leaving.
+
+Host shortcuts (not shown on screen): `F` full screen, `M` mute, `V` overhead view, `Shift+Q` abandon and go back to the wheel.
+
+- Add a game: an entry in `GAMES` (src/wheel.js) and its start function in `games` (src/main.js).
+- Transitions: src/portal.js (the hole in the dais that shows the mountain live), `Wheel.sink`/`rise`, and `Arcade.arrive`.
+- Sisyphus run: src/sisyphus.js (story, course, limb physics) and src/sisyphus-cast.js (characters, boulder, obstacles). Length, speed and jump are constants at the top; the obstacle mix is in `course()`. `tools/run-bot.js` plays random courses to prove they can be beaten.
+- Minotaur: src/minotaur.js (the 288x200 game; difficulty is `TUNE` and `TIME` at the top), src/minotaur-sprites.js (every sprite as hand-typed pixels, see them at /tools/sprite-sheet.html) and src/arcade.js (marble cabinet, coin, screen shader, chiptune). `tools/mino-bot.js` plays random games to measure difficulty.
+- Chess clock: `LIMITS` in src/main.js (1, 2, 3, 3 minutes by mate depth). Missing the move count starts overtime: 1.3x clock and a closer camera.
+- Setting: the Parthenon-style hall, galleries and colossal Athena are in src/hall.js; the chalk floor, owls and lectern are in src/academy.js.
+- Chess boards: `src/positions.json`, made by `tools/generate.js` then `tools/curate.js`, which checks every Black reply to prove each mate.
+- Engine: Stockfish 19, full build, up to 8 threads, Skill Level 20. On GitHub Pages, public/isolate.js supplies the headers it needs.
+- Publishing: every push to `main` builds and deploys through .github/workflows/pages.yml.
+
+## Credits
+
+- Chess engine: [Stockfish](https://stockfishchess.org) 19, through [stockfish.js](https://github.com/nmrugg/stockfish.js), GPL-3.0. Unmodified, installed from npm, and run as a separate worker.
+- Statue: "The Varvakeion Athena at The National Archaeological Museum of Athens", Scan the World, https://zenodo.org/records/21375907, [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Simplified and painted; `public/athena.bin` is shared under the same licence, so no commercial use. Rebuild it with `node tools/bake-athena.js scan.glb`.
