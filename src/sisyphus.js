@@ -155,6 +155,8 @@ export class Run{
     this.danger=1;this.grace=T+1.1;h.trip=.6;this.ui.whisper('One more hit and you’re flat!',2000);this.snd.play('boo',.5)}
 
   /* ---------- per frame ---------- */
+  /** The usual view behind the runner, for the little window while the player is looking elsewhere. */
+  strip(cam){const h=this.h;cam.position.copy(this.world(V(h.x*.6,4.9,9.2)));cam.lookAt(this.world(V(h.x*.7,.5,-6.5)))}
   chase(k=1){const h=this.h,d=this.danger,a=this.world(V(h.x*.6,3.5+d*.25,7.3-d*.7)),b=this.world(V(h.x*.72,1.25,-8)),o=this.over||0;const up=this.lift||0;if(up){a.lerp(this.world(V(h.x*.35,10.5,9.5)),up);b.lerp(this.world(V(h.x*.35,0,-4.5)),up)}if(o){a.lerp(this.world(V(h.x*.45,5.1,10.2)),o);b.lerp(this.world(V(h.x*.4,1.7,-7)),o)}this.A.camPos.lerp(a,k);this.A.camLook.lerp(b,k)}
   scenery(){for(const[i,T]of this.tiles.entries()){const n=3,first=Math.floor((this.s+TOP-22)/L),k=first+((i-first)%n+n)%n;T.visible=k>=0;T.position.z=this.s+TOP-k*L}
     this.gateway.position.z=this.s-dist(TIME);this.dome.position.copy(this.phase==='gate'?this.eye:this.A.camPos);const p=clamp(this.t/TIME,0,1);this.cloud.position.y=lerp(-34,-13,p);this.far.position.y=lerp(-4,6,p);

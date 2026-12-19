@@ -3,7 +3,7 @@
 // first visit to a host without the isolation headers: install the helper, then reload once so it can add them
 if(!crossOriginIsolated&&isSecureContext&&navigator.serviceWorker&&!sessionStorage.isolating){sessionStorage.isolating=1;navigator.serviceWorker.register('isolate.js').then(()=>navigator.serviceWorker.ready).then(()=>location.reload())}
 </script></head><body>
-<canvas id="stage"></canvas><div id="ui"><div id="flash"></div><div id="shade"></div><div id="heat"></div><div id="rose"></div>
+<canvas id="stage"></canvas><div id="ui"><div id="flash"></div><div id="shade"></div><div id="heat"></div><div id="soft"></div><div id="rose"></div><div id="strip"></div>
 <header id="hud" class="hide">
   <section id="trial"><h2 id="pname"></h2><p id="goal"></p></section>
   <section id="clock" aria-label="Time left"></section>

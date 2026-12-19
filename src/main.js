@@ -207,8 +207,9 @@ async function catEvent(){if(S.phase!=='you'||qte.active)return false;const id=S
   if(!ok())return;$('#foeline').textContent='Waiting for your move';await cam(home(),800);if(ok()&&S.phase==='cat'){S.phase='you';snd.level=1}}
 function surprise(){if(A.frozen!=null||qte.active||venus.on)return;const hard=S.level==='hard';if(S.phase==='mino')arcade.fault(qte,hard);else if(S.phase==='run'){if(run.startRaid(hard)===false&&run.phase==='run'&&!run.raid)whisper('Too close to the finish for owls',1500)}else if(S.g)catEvent()}
 A.gaze=venus;
-function visit(){if(A.frozen!=null||venus.on||qte.active)return;if(S.phase==='run'&&run.phase==='run'){if(!run.raid)venus.go('mountain',run.scene,k=>run.lift=k)}else if(S.phase==='mino'&&arcade.phase==='play')venus.go('arcade',A.hallScene,null,arcade.game.pos(arcade.game.m)[0]<8);else if(['you','foe','busy'].includes(S.phase))venus.go('board',A.hallScene)}
+function visit(){if(A.frozen!=null||venus.on||qte.active)return;if(S.phase==='run'&&run.phase==='run'){if(run.raid)return;if(30-run.t<13.5)return whisper('Too close to the finish for romance',1500);venus.go('mountain',run.scene,k=>run.lift=k,false,c=>run.strip(c))}else if(S.phase==='mino'&&arcade.phase==='play')venus.go('arcade',A.hallScene,null,arcade.game.pos(arcade.game.m)[0]<8);else if(['you','foe','busy'].includes(S.phase))venus.go('board',A.hallScene)}
 const dueIn=c=>Math.random()<c?between(3,14):0,playing=()=>S.phase==='you'||S.phase==='mino'&&arcade.game.mode==='play'&&!arcade.game.frozen||S.phase==='run'&&run.phase==='run';
+A.tickers.add(()=>{if(venus.on&&venus.stripCam&&run.phase!=='run'){venus.stop();run.lift=0}}); // dying or finishing ends the daydream
 A.tickers.add(dt=>{if(!playing()||venus.on||run.raid)return;S.due??=dueIn(CHANCE);S.visit??=dueIn(VENUS);if(S.due>0&&(S.due-=dt)<=0){S.due=0;surprise()}if(S.visit>0&&(S.visit-=dt)<=0){S.visit=0;visit()}});
 
 /* ---------- controller ---------- */

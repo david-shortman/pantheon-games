@@ -55,10 +55,10 @@ export class Arena{
   pause(on){if(on===(this.frozen!=null))return;if(on)this.frozen=performance.now();else{this.lost=(this.lost||0)+performance.now()-this.frozen;this.frozen=null}}
   resize(){const w=innerWidth,h=innerHeight,pr=Math.min(devicePixelRatio,Math.sqrt(4.6e6/(w*h)))*(this.quality??=1); // ~5 MP cap keeps a 4K TV smooth
     this.renderer.setPixelRatio(pr);this.renderer.setSize(w,h,false);this.composer.setPixelRatio(pr);this.composer.setSize(w,h);this.lens(w,h)}
-  lens(w,h){const pr=this.renderer.getPixelRatio();this.camera.aspect=w/h;const F=this.fov??40;this.camera.fov=w/h<1.5?Math.min(85,F*1.5/(w/h)):F;this.camera.updateProjectionMatrix();this.px.value=h*pr/2/Math.tan(this.camera.fov*Math.PI/360)}
+  lens(w,h){const pr=this.renderer.getPixelRatio();this.camera.aspect=w/h;const F=this.fov??40;this.camera.fov=w/h<1.5?Math.min(85,F*1.5/(w/h)):F;this.baseFov=this.camera.fov;this.camera.updateProjectionMatrix();this.px.value=h*pr/2/Math.tan(this.camera.fov*Math.PI/360)}
   frame(){
     this.before?.();
-    if(this.frozen!=null){this.clock=performance.now();this.composer.render(0);return}
+    if(this.frozen!=null){this.clock=performance.now();this.composer.render(0);this.gaze?.after();return}
     const now=performance.now(),raw=now-this.clock,dt=Math.min(.05,raw/1000);this.govern(raw);this.clock=now;this.time.value+=dt;const t=this.time.value;
     this.flash.value*=Math.exp(-dt*6);this.hype.value+=(this.hypeTarget-this.hype.value)*dt*2;this.trauma=Math.max(0,this.trauma-dt*1.5);
     for(const f of[...this.tickers])if(f(dt,t)===false)this.tickers.delete(f);
@@ -67,7 +67,7 @@ export class Arena{
     const k=this.trauma**2*.35;
     this.camera.position.copy(this.camPos).add(new THREE.Vector3(Math.sin(t*61)*k,Math.sin(t*53+1)*k,Math.sin(t*47+2)*k));
     this.camera.lookAt(this.camLook);this.camera.rotation.z+=Math.sin(t*43)*k*.06;
-    this.gaze?.turn(this.camera);this.composer.render(dt);
+    this.gaze?.turn(this.camera);this.composer.render(dt);this.gaze?.after();
   }
   // if frames run slow for two seconds, quietly drop the resolution a notch (ignores hidden-tab pauses)
   govern(ms){const g=this._g??={n:0,t:0};if(ms>90||this.time.value<5){g.n=g.t=0;return}g.n++;g.t+=ms;if(g.t<2000)return;const avg=g.t/g.n;g.n=g.t=0;if(avg>20.5&&this.quality>.55){this.quality*=.87;this.resize()}}
