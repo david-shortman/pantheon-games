@@ -38,7 +38,7 @@ export class Arena{
     const S=this.scene=new THREE.Scene();S.fog=new THREE.FogExp2(0x17131a,.009);
     S.environment=new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(),.04).texture;S.environmentIntensity=.22;
     this.camera=new THREE.PerspectiveCamera(40,1,.35,160);
-    this.time={value:0};this.px={value:1000};this.flash={value:0};this.hype={value:.15};this.hypeTarget=.15;this.trauma=0;this.tickers=new Set();
+    this.time={value:0};this.px={value:1000};this.flash={value:0};this.hype={value:.15};this.hypeTarget=.15;this.trauma=0;this.crown={a:{value:new THREE.Color(.16,.5,1)},b:{value:new THREE.Color(.02,.1,1)}};this.flameTint={value:new THREE.Color(1,1,1)};this.tickers=new Set();
     this.camPos=new THREE.Vector3(0,5,26);this.camLook=new THREE.Vector3(0,3,0);
     this.lights();this.ground();this.hall=new Hall(this);this.spirits();this.board();this.academy=new Academy(this);
     this.fires=[[-6.6,-5.6],[6.6,-5.6]].map(([x,z])=>this.brazier(x,z));
@@ -71,10 +71,10 @@ export class Arena{
   // if frames run slow for two seconds, quietly drop the resolution a notch (ignores hidden-tab pauses)
   govern(ms){const g=this._g??={n:0,t:0};if(ms>90||this.time.value<5){g.n=g.t=0;return}g.n++;g.t+=ms;if(g.t<2000)return;const avg=g.t/g.n;g.n=g.t=0;if(avg>20.5&&this.quality>.55){this.quality*=.87;this.resize()}}
   lights(){const S=this.scene;
-    S.add(new THREE.HemisphereLight(0x5b6fc0,0x3a2010,.4));
+    const hemi=new THREE.HemisphereLight(0x5b6fc0,0x3a2010,.4);S.add(hemi);
     const k=new THREE.DirectionalLight(0xffd9a0,1.75);k.position.set(-7,14,7);k.castShadow=true;k.shadow.mapSize.set(2048,2048);k.shadow.radius=4;k.shadow.bias=-.0004;k.shadow.normalBias=.02;
     Object.assign(k.shadow.camera,{left:-9,right:9,top:9,bottom:-9,near:1,far:40});S.add(k);
-    const rim=new THREE.DirectionalLight(0x6f8fff,1.5);rim.position.set(6,9,-12);S.add(rim);
+    const rim=new THREE.DirectionalLight(0x6f8fff,1.5);rim.position.set(6,9,-12);S.add(rim);this.lamps={key:k,hemi,rim};
     this.bolt=new THREE.DirectionalLight(0xbcd0ff,0);this.bolt.position.set(3,20,-6);S.add(this.bolt)}
   ground(){
     this.stone=new THREE.MeshStandardMaterial({color:0x9c8d72,roughness:.8});
@@ -119,20 +119,20 @@ export class Arena{
     const e=new THREE.Mesh(new THREE.BoxGeometry(9.9,.07,9.9),this.gold);e.position.y=-.1;this.scene.add(e);
     const top=this.top=new THREE.Mesh(new THREE.PlaneGeometry(9.6,9.6),new THREE.MeshStandardMaterial({map:boardTexture(),roughness:.42,envMapIntensity:.6}));top.rotation.x=-Math.PI/2;top.position.y=.001;top.receiveShadow=true;this.scene.add(top)}
   /** A crown of fire for the piece you have to catch. */
-  crownFire(y){const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{t:this.time,hy:this.hype,px:this.px},
+  crownFire(y){const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{t:this.time,hy:this.hype,px:this.px,ca:this.crown.a,cb:this.crown.b},
       vertexShader:`uniform float t,hy,px;varying float l;void main(){l=fract(position.y+t*(.7+position.x*.6));float a=position.x*40.;float r=.25*(1.-l*.8)*sqrt(position.z);
         vec3 p=vec3(cos(a)*r+sin(t*6.+a)*.04*l,${y.toFixed(2)}+l*(1.+hy*.35),sin(a)*r);vec4 v=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;gl_PointSize=px*(.38*(1.-l*.7))/-v.z;}`,
-      fragmentShader:'varying float l;void main(){float d=length(gl_PointCoord-.5);float a=smoothstep(.5,0.,d)*(1.-l)*smoothstep(0.,.1,l);gl_FragColor=vec4(mix(vec3(.16,.5,1.),vec3(.02,.1,1.),l)*a*.62,a);}'});
+      fragmentShader:'uniform vec3 ca,cb;varying float l;void main(){float d=length(gl_PointCoord-.5);float a=smoothstep(.5,0.,d)*(1.-l)*smoothstep(0.,.1,l);gl_FragColor=vec4(mix(ca,cb,l)*a*.62,a);}'});
     const P=new THREE.Points(this.flameGeo,m);P.frustumCulled=false;P.renderOrder=3;return P}
   brazier(x,z){
     const G=new THREE.Group();G.position.set(x,-.12,z);const bz=new THREE.MeshStandardMaterial({color:0x8a5a2a,metalness:.9,roughness:.45});
     const bowl=new THREE.Mesh(new THREE.LatheGeometry([[0,1],[.3,1.03],[.55,1.22],[.62,1.42],[.55,1.42],[.4,1.25],[0,1.2]].map(a=>new THREE.Vector2(...a)),32),bz);G.add(bowl);
     for(let i=0;i<3;i++){const l=new THREE.Mesh(new THREE.CylinderGeometry(.04,.05,1.35,8),bz),a=i/3*6.28;l.position.set(Math.cos(a)*.33,.55,Math.sin(a)*.33);l.rotation.set(Math.sin(a)*-.25,0,Math.cos(a)*.25);G.add(l)}
     const N=130,g=new THREE.BufferGeometry(),s=new Float32Array(N*3);for(let i=0;i<N*3;i++)s[i]=Math.random();g.setAttribute('position',new THREE.BufferAttribute(s,3));
-    const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{t:this.time,hy:this.hype,px:this.px},
+    const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{t:this.time,hy:this.hype,px:this.px,ti:this.flameTint},
       vertexShader:`uniform float t,hy,px;varying float l;void main(){l=fract(position.y+t*(.55+position.x*.5));float a=position.x*40.;float r=.42*(1.-l)*sqrt(position.z);
         vec3 p=vec3(cos(a)*r+sin(t*5.+a)*.07*l,1.25+l*(1.15+hy*.9),sin(a)*r);vec4 v=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;gl_PointSize=px*(.95*(1.-l*.7))/-v.z;}`,
-      fragmentShader:'varying float l;void main(){float d=length(gl_PointCoord-.5);float a=smoothstep(.5,.0,d)*(1.-l)*smoothstep(0.,.12,l);gl_FragColor=vec4(mix(vec3(1.,.3,.045),vec3(.8,.05,.005),l)*a*.27,a);}'});
+      fragmentShader:'uniform vec3 ti;varying float l;void main(){float d=length(gl_PointCoord-.5);float a=smoothstep(.5,.0,d)*(1.-l)*smoothstep(0.,.12,l);gl_FragColor=vec4(mix(vec3(1.,.3,.045),vec3(.8,.05,.005),l)*ti*a*.27,a);}'});
     const P=new THREE.Points(g,m);P.frustumCulled=false;G.add(P);this.flameGeo=g;
     const light=new THREE.PointLight(0xff5a1e,20,16,2);light.position.y=2.1;G.add(light);this.scene.add(G);return{light}}
 }

@@ -21,6 +21,7 @@ Host shortcuts (not shown on screen): `F` full screen, `M` mute, `V` overhead vi
 - Setting: the Parthenon-style hall, galleries and colossal Athena are in src/hall.js; the chalk floor, owls and lectern are in src/academy.js.
 - Chess boards: `src/positions.json`, made by `tools/generate.js` then `tools/curate.js`, which checks every Black reply to prove each mate.
 - Engine: Stockfish 19, full build, up to 8 threads, Skill Level 20. On GitHub Pages, public/isolate.js supplies the headers it needs.
+- Levels look different as well as playing differently: src/sisyphus-looks.js (mountain), src/hall-looks.js (hall and chess sets), `THEMES` in src/minotaur.js (maze).
 - Publishing: every push to `main` builds and deploys through .github/workflows/pages.yml.
 
 ## Credits

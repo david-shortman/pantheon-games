@@ -4,9 +4,10 @@ const STD={a:0,b:1,y:3,x:2,l:4,r:5,zl:6,zr:7,minus:8,plus:9,up:12,down:13,left:1
   SW2={b:0,a:1,y:2,x:3,r:4,zr:5,plus:6,down:8,right:9,left:10,up:11,l:12,zl:13,minus:14};
 const KEY={up:'ArrowUp',down:'ArrowDown',left:'ArrowLeft',right:'ArrowRight'},DIRS={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
 /** One pad as named buttons plus a left stick, y down. Nintendo pads confirm with A on the right, others with the bottom button. */
-export function read(p){const sw2=/2069/.test(p.id)&&p.mapping!=='standard',nin=/057e|nintendo|switch|joy-?con/i.test(p.id),b=i=>!!p.buttons[i]?.pressed,M=sw2?SW2:STD,o={};for(const k in M)o[k]=b(M[k]);
+export function read(p,last){const sw2=/2069/.test(p.id)&&p.mapping!=='standard',nin=/057e|nintendo|switch|joy-?con/i.test(p.id),b=i=>!!p.buttons[i]?.pressed,M=sw2?SW2:STD,o={};for(const k in M)o[k]=b(M[k]);
   if(!sw2&&nin)[o.a,o.b]=[o.b,o.a];
-  let x=p.axes[0]||0,y=p.axes[1]||0;if(sw2)y=-y;const far=Math.hypot(x,y);o.stick=far>.5?(Math.abs(x)>Math.abs(y)?(x>0?'right':'left'):(y>0?'down':'up')):null;o.diag=far>.5?[Math.abs(x)>far*.38?Math.sign(x):0,Math.abs(y)>far*.38?Math.sign(y):0]:null;return o}
+  let x=p.axes[0]||0,y=p.axes[1]||0;if(sw2)y=-y;const far=Math.hypot(x,y);const X=Math.abs(x),Y=Math.abs(y),side=last==='left'||last==='right'?X*1.35>Y:last?X>Y*1.35:X>Y; // stay on the current axis until the other clearly wins
+  o.stick=far>(last?.3:.42)?(side?(x>0?'right':'left'):(y>0?'down':'up')):null;o.diag=far>.5?[Math.abs(x)>far*.38?Math.sign(x):0,Math.abs(y)>far*.38?Math.sign(y):0]:null;return o}
 export {DIRS as DIR};
 /** What the buttons are called on the pad in hand. */
 const label=id=>/054c|dualsense|dualshock|playstation/i.test(id)?{a:'✕',b:'○',l:'L1',r:'R1',plus:'Options'}:/057e|nintendo|switch|joy-?con/i.test(id)?{a:'A',b:'B',l:'L',r:'R',plus:'+'}:{a:'A',b:'B',l:'LB',r:'RB',plus:'Menu'};
@@ -16,7 +17,7 @@ export class Pad{
     for(const e of['pointermove','pointerdown','keydown'])addEventListener(e,ev=>{if(!ev.isTrusted||e==='pointermove'&&Math.hypot(ev.movementX,ev.movementY)<3)return;this.mode(false)},true)}
   mode(v){if(v===this.active)return;this.active=v;document.body.classList.toggle('pad',v);this.on.used(v)}
   key(k,down=true){document.body.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{key:k,bubbles:true,cancelable:true}))}
-  poll(){const now=performance.now(),o={};let diag=null;for(const p of navigator.getGamepads?.()||[]){if(!p?.connected)continue;const q=read(p);if(p.id!==this.id&&Object.values(q).includes(true)){this.id=p.id;this.names=label(p.id);this.on.used(this.active)}for(const k in q)if(q[k]===true)o[k]=true;if(q.stick)o[q.stick]=true;diag=diag||q.diag}
+  poll(){const now=performance.now(),o={};let diag=null;for(const p of navigator.getGamepads?.()||[]){if(!p?.connected)continue;const q=read(p,this.sticks?.[p.index]);(this.sticks??={})[p.index]=q.stick;if(p.id!==this.id&&Object.values(q).includes(true)){this.id=p.id;this.names=label(p.id);this.on.used(this.active)}for(const k in q)if(q[k]===true)o[k]=true;if(q.stick)o[q.stick]=true;diag=diag||q.diag}
     const hit=k=>o[k]&&!this.was[k],dir=Object.keys(DIRS).filter(k=>o[k]);if(Object.keys(o).some(hit))this.mode(true);
     const menu=this.on.menu(),board=!menu&&this.on.board();
     if(menu||board){for(const k in this.held)this.release(k);

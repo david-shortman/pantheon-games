@@ -1,6 +1,6 @@
 import '@fontsource/cinzel/700.css';import '@fontsource/cinzel/900.css';import '@fontsource/alegreya-sans/500.css';import '@fontsource/alegreya-sans/700.css';import './style.css';
 import * as THREE from 'three';import {Chess} from 'chess.js';
-import {Arena,marbleTexture} from './arena.js';import {PieceFactory,GODS} from './pieces.js';import {FX,ease} from './fx.js';import {Sound} from './audio.js';import {Engine} from './engine.js';import {Wheel,GAMES} from './wheel.js';import {Run} from './sisyphus.js';import {Arcade} from './arcade.js';import {Portal} from './portal.js';import {Pad,DIR} from './pad.js';import positions from './positions.json';
+import {Arena,marbleTexture} from './arena.js';import {PieceFactory,GODS} from './pieces.js';import {FX,ease} from './fx.js';import {Sound} from './audio.js';import {Engine} from './engine.js';import {Wheel,GAMES} from './wheel.js';import {Run} from './sisyphus.js';import {Arcade} from './arcade.js';import {Portal} from './portal.js';import {Pad,DIR} from './pad.js';import {HallLooks} from './hall-looks.js';import positions from './positions.json';
 const $=s=>document.querySelector(s),store={get:(k,d)=>{try{return JSON.parse(localStorage['gods.'+k])??d}catch{return d}},set:(k,v)=>{localStorage['gods.'+k]=JSON.stringify(v)}};
 await Promise.all(['700 40px Cinzel','900 40px Cinzel'].map(f=>document.fonts.load(f)));
 const LIMITS=[60,120,180,180]; // seconds on the clock for mate in 1, 2, 3, 4
@@ -72,13 +72,14 @@ function pick(level='medium'){const seen=new Set(store.get('seen',[]));let x=Mat
 /* difficulty: Medium is lit and starts by itself; whichever one is lit when the time runs out is the one that starts */
 const AUTO=10,LEVELS=['easy','medium','hard'],cap=s=>s[0].toUpperCase()+s.slice(1);let lit='medium',autoAt=0;
 for(const l of LEVELS){const b=document.createElement('button');b.dataset.level=l;b.append(Object.assign(document.createElement('b'),{textContent:cap(l)}),document.createElement('span'));b.onclick=()=>startLevel(l);b.onfocus=()=>light(l);b.onpointerenter=()=>b.focus({preventScroll:true});$('#levels').append(b)}
-function light(l){lit=l;for(const b of $('#levels').children){b.classList.toggle('on',b.dataset.level===l);b.setAttribute('aria-pressed',b.dataset.level===l)}}
+function light(l){lit=l;for(const b of $('#levels').children){b.classList.toggle('on',b.dataset.level===l);b.setAttribute('aria-pressed',b.dataset.level===l)}if(S.phase==='ready')S.preview?.(l)}
+const looks=new HallLooks(A,fx,factory);
 function offer(notes){light('medium');[...$('#levels').children].forEach((b,i)=>b.lastChild.textContent=notes[i]);$('#auto').textContent=''}
 function startLevel(l){if(S.phase!=='ready'||!autoAt)return;autoAt=0;snd.play('select');const go=S.start;panel(null);go(l)}
 A.tickers.add(()=>{if(!autoAt||S.phase!=='ready')return;const s=Math.ceil((autoAt-A.now())/1000);if(s<=0)return startLevel(lit);const t=`${cap(lit)} starts in ${s}`,e=$('#auto');if(e.textContent!==t){if(s<=3&&!e.textContent.endsWith(' '+s))snd.play('tick');e.textContent=t}});
 const panel=id=>{for(const p of['hub','ready','end'])$('#'+p).classList.toggle('hide',p!==id);if(id)setTimeout(()=>{const p=$('#'+id);if(!p.classList.contains('hide'))(p.querySelector('.on')??p.querySelector('button')).focus({preventScroll:true})},80);if(id==='ready')autoAt=A.now()+AUTO*1000;else autoAt=0}; // a panel cannot take focus until its fade has begun
 /* 1. hub: one button */
-function hub(){const was=S.phase,far=run.phase!=='off';portal.close();run.stop();const up=arcade.stop();if(far){A.camPos.set(0,1.1,3.4);A.camLook.set(0,3.4,-9);fx.ring(V(0,.06,0),0x7fc0ff,4.5,900);snd.play('whoosh')} // climb back out of the dais
+function hub(){looks.set('medium');const was=S.phase,far=run.phase!=='off';portal.close();run.stop();const up=arcade.stop();if(far){A.camPos.set(0,1.1,3.4);A.camLook.set(0,3.4,-9);fx.ring(V(0,.06,0),0x7fc0ff,4.5,900);snd.play('whoosh')} // climb back out of the dais
   document.body.classList.remove('over');S={id:S.id+1,phase:'hub'};engine.stop();$('#promo').close();hud(false);showHover(null);clear();$('#whisper').classList.remove('on');snd.level=0;snd.crowd(.2);A.hypeTarget=.2;was==='hub'?wheel.show(true):wheel.rise(up?420:120);panel('hub');cam(CAM.hub,1600)}
 /* 2. the wheel picks a game and the camera dives into it */
 async function challenge(pick){if(S.phase!=='hub')return;snd.start();const id=S.id+1;S={id,phase:'spin'};panel(null);snd.level=3;snd.crowd(.6);A.hypeTarget=.6;snd.play('whoosh');cam(CAM.spin,1500);
@@ -87,23 +88,23 @@ async function challenge(pick){if(S.phase!=='hub')return;snd.start();const id=S.
   await fx.wait(pick?350:1100);if(id!==S.id)return;if(game.id==='run')return runPortal();wheel.sink();A.hypeTarget=.3;snd.crowd(.3); // one unbroken shot: the wheel drops away and the next thing is simply there
   games[game.id](true)}
 /* 3. ready gate: the board stays empty so nobody gets to think early */
-function chessGate(){S={id:S.id+1,phase:'ready',start:l=>begin(pick(l),l)};offer(['Mate in 1','Mostly mate in 1 or 2','Mate in 3 or 4']);$('#ready h1').textContent='Athena’s Gambit';$('#ready .lede').textContent='Checkmate Athena before your clock runs out. You are the white pieces.';snd.play('horn');cam(CAM.gate,2600).then(()=>{});setTimeout(()=>S.phase==='ready'&&panel('ready'),2100)}
+function chessGate(){S={id:S.id+1,phase:'ready',start:l=>begin(pick(l),l),preview:l=>looks.set(l)};offer(['Mate in 1','Mostly mate in 1 or 2','Mate in 3 or 4']);$('#ready h1').textContent='Athena’s Gambit';$('#ready .lede').textContent='Checkmate Athena before your clock runs out. You are the white pieces.';snd.play('horn');cam(CAM.gate,2600).then(()=>{});setTimeout(()=>S.phase==='ready'&&panel('ready'),2100)}
 /* Sisyphus lives on the far side of a hole in the dais */
-async function runPortal(){const id=S.id;A.hypeTarget=.6;run.gate(true);await portal.enter({scene:run.scene,eye:run.eye,look:run.look,wheel,cam,swap:()=>run.show()});if(id!==S.id)return;A.trauma=.45;snd.play('slam',.5);runReady()}
+async function runPortal(){const id=S.id;run.setMood('medium');A.hypeTarget=.6;run.gate(true);await portal.enter({scene:run.scene,eye:run.eye,look:run.look,wheel,cam,swap:()=>run.show()});if(id!==S.id)return;A.trauma=.45;snd.play('slam',.5);runReady()}
 function runGate(){run.gate();runReady()}
-function runReady(){S={id:S.id+1,phase:'ready',start:startRun};offer(['A gentle jog','A proper run','Pure panic']);$('#ready h1').textContent='Meet Sisyphus';$('#ready .lede').textContent='You came to watch him push. Survive the next 30 seconds. Left and right to dodge, up to jump, down to duck.';A.hypeTarget=.3;snd.play('horn');setTimeout(()=>S.start===startRun&&S.phase==='ready'&&panel('ready'),700)}
+function runReady(){S={id:S.id+1,phase:'ready',start:startRun,preview:l=>run.setMood(l)};offer(['A gentle jog','A proper run','Pure panic']);$('#ready h1').textContent='Meet Sisyphus';$('#ready .lede').textContent='You came to watch him push. Survive the next 30 seconds. Left and right to dodge, up to jump, down to duck.';A.hypeTarget=.3;snd.play('horn');setTimeout(()=>S.start===startRun&&S.phase==='ready'&&panel('ready'),700)}
 function startRun(l='medium'){snd.start();S={id:S.id+1,phase:'run',level:l};run.setLevel(l);panel(null);$('#pname').textContent='Tourist';$('#goal').textContent='Stay ahead of the boulder';$('#foeline').textContent='Cheating';S.left=30;clock();run.begin()}
 const alive=()=>S.phase==='run';
 const run=new Run(A,fx,snd,{call,whisper,flash,hud:on=>$('#hud').classList.toggle('hide',!on),start(){$('#hud').classList.remove('hide')},danger:d=>{$('#heat').style.opacity=d>.02?Math.min(1,d*1.1):''},
   clock(s){S.left=s;const c=$('#clock');c.textContent=fmt(s);c.className=s<=5?'low':''},end(a,b){if(!alive())return;S.phase='over';$('#end h1').textContent=a;$('#end .lede').textContent=`${b} ${cap(S.level)} level.`;panel('end')}});
 const arcade=new Arcade(A,fx,snd,marbleTexture(),{cam,end(a,b){if(S.phase!=='mino')return;S.phase='over';$('#end h1').textContent=a;$('#end .lede').textContent=`${b} ${cap(S.level)} level.`;panel('end');cam(arcade.view.end,2200)}});
-function minoGate(drop){S={id:S.id+1,phase:'ready',start:startMino};offer(['Slow slingers','Hungry work','Fast slingers']);$('#ready h1').textContent='Minotaur';$('#ready .lede').textContent='Eat every lost soul in 45 seconds. Dodge the slingers, or drink a potion and trample them.';cam(arcade.view.gate,1900);fx.wait(drop?520:0).then(()=>{if(S.start!==startMino||S.phase!=='ready')return;arcade.gate(drop);fx.wait(drop?1750:1500).then(()=>S.phase==='ready'&&S.start===startMino&&panel('ready'))})}
-function startMino(l='medium'){snd.start();S={id:S.id+1,phase:'mino',level:l};arcade.game.setLevel(l);panel(null);snd.level=0;snd.crowd(.15);A.hypeTarget=.3;arcade.begin()}
+function minoGate(drop){S={id:S.id+1,phase:'ready',start:startMino,preview:l=>{arcade.game.setTheme(l);looks.set(l)}};offer(['Slow slingers','Hungry work','Fast slingers']);$('#ready h1').textContent='Minotaur';$('#ready .lede').textContent='Eat every lost soul in 45 seconds. Dodge the slingers, or drink a potion and trample them.';cam(arcade.view.gate,1900);fx.wait(drop?520:0).then(()=>{if(S.start!==startMino||S.phase!=='ready')return;arcade.gate(drop);fx.wait(drop?1750:1500).then(()=>S.phase==='ready'&&S.start===startMino&&panel('ready'))})}
+function startMino(l='medium'){looks.set(l);snd.start();S={id:S.id+1,phase:'mino',level:l};arcade.game.setLevel(l);panel(null);snd.level=0;snd.crowd(.15);A.hypeTarget=.3;arcade.begin()}
 addEventListener('resize',()=>S.phase==='mino'&&arcade.phase==='play'&&cam(arcade.view.play,300));
-const portal=new Portal(A,fx,snd);setTimeout(()=>portal.warm(run.scene),1500);
+const portal=new Portal(A,fx,snd);setTimeout(()=>portal.warm(run.scene),1500);for(const[i,m]of['easy','hard','medium'].entries())setTimeout(()=>{if(S.phase==='hub'&&run.phase==='off')run.setMood(m)},3000+i*700); // build the other two looks while nobody is waiting
 const games={chess:chessGate,run:runGate,mino:minoGate};
 /* 4. play */
-async function begin(pos,level='medium'){
+async function begin(pos,level='medium'){looks.set(level);
   snd.start();engine.stop();engine.skill(SKILL[level]);const id=S.id+1;S={id,pos,level,phase:'intro',g:new Chess(pos.fen),left:LIMITS[pos.tier-1],mate:pos.tier,sel:null,moves:0};
   document.body.classList.remove('over');wheel.show(false);panel(null);hud(false);$('#pname').textContent=pos.name;$('#goal').textContent=goal(pos.tier);$('#foeline').textContent='Waiting for your move';favor({type:'mate',v:pos.tier});clock();
   A.hypeTarget=.35;snd.level=0;snd.crowd(.35);snd.play('intro');cam(CAM.low,1300);

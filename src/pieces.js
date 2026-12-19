@@ -1,5 +1,5 @@
 // Procedural pantheon. Every piece is two merged meshes: body (marble/obsidian) and trim (gold/ember bronze).
-import * as THREE from 'three';
+import {setMaterials} from './hall-looks.js';import * as THREE from 'three';
 import {mergeGeometries,mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
 export const GODS={
@@ -126,12 +126,12 @@ export class PieceFactory{
     this.mats={w:{body:S({color:0xe6dcc6,map:marbleTex,roughness:.72,envMapIntensity:.55}),trim:S({color:0xffc04a,metalness:1,roughness:.5,envMapIntensity:2.1})},
       b:{body:S({color:0x1c2230,roughness:.6,metalness:.05,envMapIntensity:1.3}),trim:S({color:0x4a9fd0,metalness:.7,roughness:.5,envMapIntensity:1.6,emissive:0x1a6aa8,emissiveIntensity:.18})}};
     this.burning=this.mats.b.trim.clone();this.burning.color.setHex(0x4aa8ff);this.burning.emissive.setHex(0x1466ff);this.burning.emissiveIntensity=1;
-    this.cache={};
+    this.cache={};this.look='medium';const more=setMaterials(marbleTex);this.sets={medium:this.mats,...more};this.burns={medium:this.burning};for(const l in more)this.burns[l]=more[l].b.trim.clone();this.burns.easy.color.setHex(0xff5cc0);this.burns.easy.emissive.setHex(0xff2a90);this.burns.easy.emissiveIntensity=.5;
   }
   geo(c,t){return this.cache[c+t]??=(()=>{const b=M[t](c);const body=mergeGeometries(b.body),trim=mergeGeometries(b.trim);let o=mergeGeometries([body,trim]);o.deleteAttribute('uv');o.deleteAttribute('normal');o=mergeVertices(o,1e-3);o.computeVertexNormals();return{body,trim,o}})()}
   make(c,t){
     const g=new THREE.Group(),geo=this.geo(c,t);
-    for(const part of['body','trim']){const m=new THREE.Mesh(geo[part],c==='b'&&t==='k'&&part==='trim'?this.burning:this.mats[c][part]);m.castShadow=m.receiveShadow=true;g.add(m)}
+    for(const part of['body','trim']){const m=new THREE.Mesh(geo[part],c==='b'&&t==='k'&&part==='trim'?this.burns[this.look]:this.sets[this.look][c][part]);m.castShadow=m.receiveShadow=true;g.add(m)}
     for(const r of RIMS[c]){const m=new THREE.Mesh(geo.o,r);m.userData.rim=true;g.add(m)}
     g.rotation.y=c==='w'?-.35:Math.PI-.3;if(t==='r')g.rotation.y=0;if(t==='n')g.rotation.y=c==='w'?.75:Math.PI+.75;
     const hit=new THREE.Mesh(new THREE.CylinderGeometry(.3,.34,H[t]*.92,8),new THREE.MeshBasicMaterial());hit.position.y=H[t]*.46;hit.visible=false;g.add(hit);

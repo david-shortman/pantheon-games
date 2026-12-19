@@ -1,6 +1,6 @@
 // A marble arcade cabinet, built like a small temple, that stands where the chessboard is and plays MINOTAUR on its screen.
 import * as THREE from 'three';
-import {Minotaur,W,HT} from './minotaur.js';
+import {Minotaur,W,HT,K} from './minotaur.js';
 import {text} from './minotaur-sprites.js';
 import {ease} from './fx.js';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),rnd=(a=1,b=0)=>b+Math.random()*(a-b);
@@ -12,7 +12,8 @@ const carve=(g,fn)=>{g.save();g.translate(3,4);g.strokeStyle=g.fillStyle='#fff6d
 export class Arcade{
   constructor(A,fx,snd,marble,ui){Object.assign(this,{A,fx,snd,ui,phase:'off',id:0});marble.wrapS=marble.wrapT=THREE.RepeatWrapping;
     this.game=new Minotaur((n,v)=>this.sfx(n,v));this.build(marble);
-    addEventListener('keydown',e=>{const d={ArrowUp:0,w:0,ArrowLeft:1,a:1,ArrowDown:2,s:2,ArrowRight:3,d:3}[e.key];if(d===undefined||this.phase!=='play'||this.A.frozen!=null)return;e.preventDefault();if(e.repeat)return;this.game.press(d);this.lean=d;this.leanT=.16})}
+    addEventListener('keydown',e=>{const d={ArrowUp:0,w:0,ArrowLeft:1,a:1,ArrowDown:2,s:2,ArrowRight:3,d:3}[e.key];if(d===undefined||this.phase!=='play'||this.A.frozen!=null)return;e.preventDefault();if(e.repeat)return;this.game.press(d);this.lean=d;this.leanT=.16});
+    addEventListener('keyup',e=>{const d={ArrowUp:0,w:0,ArrowLeft:1,a:1,ArrowDown:2,s:2,ArrowRight:3,d:3}[e.key];if(d!==undefined)this.game.release(d)});addEventListener('blur',()=>this.game.keys=[])}
   build(marble){const A=this.A,G=this.group=new THREE.Group(),gold=A.gold;G.visible=false;A.scene.add(G);
     const m=marble.clone();m.repeat.set(.22,.22);const stone=new THREE.MeshStandardMaterial({color:0xcfc3a8,map:m,roughness:.72}),dark=new THREE.MeshStandardMaterial({color:0x2c2530,roughness:.5}),ivory=new THREE.MeshStandardMaterial({color:0xefe2c4,roughness:.45});
     const add=(g,mt,x=0,y=0,z=0,rx=0,ry=0,rz=0,p=G)=>{const o=new THREE.Mesh(g,mt);o.position.set(x,y,z);o.rotation.set(rx,ry,rz);o.castShadow=o.receiveShadow=true;p.add(o);return o},box=(w,h,d,mt,...a)=>add(new THREE.BoxGeometry(w,h,d),mt,...a);
@@ -43,12 +44,12 @@ export class Arcade{
     // screen: curved glass in a dark stone frame
     const scr=this.screen=new THREE.Group();scr.position.copy(MID);scr.rotation.x=TILT;G.add(scr);box(6,4.5,.3,dark,0,0,-.3,0,0,0,scr);
     for(const s of[-1,1]){const a=box(.36,4.3,.34,dark,s*(SW/2+.13),0,.02,0,-s*.5,0,scr);a.receiveShadow=false;const b=box(6,.36,.34,dark,0,s*(SH/2+.13),.02,s*.5,0,0,scr);b.receiveShadow=false}
-    const t=this.tex=new THREE.CanvasTexture(this.game.canvas);t.colorSpace=THREE.SRGBColorSpace;t.generateMipmaps=false;t.minFilter=THREE.LinearFilter;t.magFilter=THREE.LinearFilter;
+    const t=this.tex=new THREE.CanvasTexture(this.game.canvas);t.colorSpace=THREE.SRGBColorSpace;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;
     const pg=new THREE.PlaneGeometry(SW,SH,32,24),p=pg.attributes.position;for(let i=0;i<p.count;i++)p.setZ(i,.14-.016*p.getX(i)**2-.02*p.getY(i)**2);
     this.crt=new THREE.ShaderMaterial({uniforms:{m:{value:t},t:A.time,on:{value:1}},vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
       // a real tube: bowed picture, scanlines, red-green-blue stripes, dark corners, a slow rolling bar. Pixels themselves stay hard-edged.
       fragmentShader:`varying vec2 u;uniform sampler2D m;uniform float t,on;
-        vec3 px(vec2 q,vec2 R){vec2 p=q*R+.5,f=fract(p),w=max(fwidth(q*R),vec2(.001));p=floor(p)+clamp((f-.5)/w+.5,0.,1.)-.5;return texture2D(m,p/R).rgb;}
+        vec3 px(vec2 q,vec2 L){vec2 R=L*${K}.,p=q*R+.5,f=fract(p),w=max(fwidth(q*R),vec2(.001));p=floor(p)+clamp((f-.5)/w+.5,0.,1.)-.5;return mix(textureLod(m,p/R,0.).rgb,texture2D(m,q).rgb,smoothstep(1.2,1.8,w.y));} // far away, fall back to a smooth shrink
         void main(){vec2 R=vec2(${W}.,${HT}.),v=u-.5,q=v*(1.01+.11*dot(v,v)*vec2(1.,1.25))+.5;vec2 s=q*R,w=fwidth(s);float near=smoothstep(.5,.28,w.y);
         vec3 c=px(q,R);c.r=mix(c.r,px(q+vec2(.22/R.x,0.),R).r,.6);c.b=mix(c.b,px(q-vec2(.22/R.x,0.),R).b,.6);c=pow(c,vec3(1.06));
         float b=abs(fract(s.y)-.5)*2.,l=dot(c,vec3(.3,.6,.1));c*=1.-near*mix(.5,.3,l)*smoothstep(.35,1.,b); // bright lines bloom wider, as on a tube
@@ -99,7 +100,7 @@ export class Arcade{
       const n=mel[i];if(n>=0){this.note('square',N(R+24+sc[n]),t,st*1.5,.15,o);this.note('square',N(R+24+sc[n])*1.005,t+st*.75,st*1.2,.06,o)}if(b%4===2)for(const k of[0,4,7])this.note('square',N(root+24+k),t,st*.6,.045,o);
       if(i%8===0||i===11)this.note('sine',150,t,.1,.8,o,45);if(i%8===4)s.hiss('bandpass',2100,1300,.8,t,.001,.34,.09,o);if(i%2)s.hiss('highpass',7000,6500,.7,t,.001,.1,.03,o);this.next+=st}}
   sfx(n,v){const s=this.snd;if(n==='win'||n==='lose')this.finish(n);if(!s.c||!this.bus())return;const b=this.b,t=s.c.currentTime,q=(f,f1,at,d,vol=.22,ty='square')=>this.note(ty,f,t+at,d,vol,b,f1);
-    ({chomp:()=>{const f=(v%2?165:140)*rnd(1.06,.95),o=s.out(1.5,.06);s.voice(f,f*1.06,t,.055,[260,1000],.7,o);s.voice(f*1.12,f*.98,t+.04,.13,[560,900],1,o);s.voice(f*.95,f*.8,t+.14,.1,[240,700],.8,o);s.hiss('lowpass',1900,400,.8,t+.03,.002,.22,.05,b)},giga:()=>{for(let i=0;i<3;i++)q(240+i*60,520+i*90,i*.07,.05,.22,'sine');for(let i=0;i<9;i++)q(110*2**(i/5),150*2**(i/5),.2+i*.04,.05,.16);q(150,48,.5,.8,.42,'sawtooth');q(143,44,.52,.8,.36,'sawtooth');s.hiss('lowpass',1800,180,.8,t+.5,.03,.6,.7,b)},stomp:()=>{q(96,38,0,.11,.6,'sine');s.hiss('lowpass',600,120,.8,t,.001,.3,.07,b)},
+    ({chomp:()=>{const f=(v%2?165:140)*rnd(1.06,.95),o=s.out(1.5,.06);s.voice(f,f*1.06,t,.055,[260,1000],.7,o);s.voice(f*1.12,f*.98,t+.04,.13,[560,900],1,o);s.voice(f*.95,f*.8,t+.14,.1,[240,700],.8,o);s.hiss('lowpass',1900,400,.8,t+.03,.002,.22,.05,b)},giga:()=>{for(let i=0;i<3;i++)q(240+i*60,520+i*90,i*.07,.05,.22,'sine');for(let i=0;i<9;i++)q(110*2**(i/5),150*2**(i/5),.2+i*.04,.05,.16);q(150,48,.5,.8,.42,'sawtooth');q(143,44,.52,.8,.36,'sawtooth');s.hiss('lowpass',1800,180,.8,t+.5,.03,.6,.7,b)},fuse:()=>{for(let i=0;i<9;i++)q(700+i*90,760+i*95,i*.1,.05,.07);s.hiss('highpass',3000,6000,.8,t,.3,.16,.6,b)},boom:()=>{s.hiss('lowpass',3200,120,.6,t,.002,.95,.45,b);q(170,34,0,.45,.6,'sine');q(90,30,0,.3,.3,'sawtooth')},stomp:()=>{q(96,38,0,.11,.6,'sine');s.hiss('lowpass',600,120,.8,t,.001,.3,.07,b)},
       splat:()=>{q(700*(1+v*.2),70,0,.22,.3,'sawtooth');s.hiss('lowpass',3000,200,.7,t,.001,.7,.16,b);q(400+v*140,900+v*200,.2,.12,.18)},hurt:()=>{for(let i=0;i<9;i++)q(620-i*52,520-i*50,i*.085,.07,.24);q(90,40,.8,.35,.5,'triangle')},tick:()=>q(1100,1100,0,.04,.2),
       start:()=>[[0,0],[4,.1],[7,.2],[12,.3],[7,.4],[12,.5]].forEach(([k,a])=>{q(220*2**(k/12),220*2**(k/12),a,.1,.2);q(110*2**(k/12),110*2**(k/12),a,.1,.3,'triangle')}),
       win:()=>{[[0,0],[0,.14],[0,.28],[4,.42],[7,.7],[4,.84],[7,.98],[12,1.12]].forEach(([k,a],i)=>{for(const h of[0,4,7])q(262*2**((k+h)/12),262*2**((k+h)/12),a,i===7?.9:.13,.12);q(131*2**(k/12),131*2**(k/12),a,i===7?.9:.13,.35,'triangle')});for(let i=0;i<22;i++)q(82+rnd(22),58,1.68+i*.042,.05,.4,'sawtooth')},

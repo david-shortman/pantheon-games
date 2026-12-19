@@ -40,16 +40,16 @@ export class Hall{
     box(11,.3,5.6,marble,0,H.floor+.12,-15.2);const pool=add(new THREE.PlaneGeometry(10.2,4.8),new THREE.MeshStandardMaterial({color:0x0c2a33,roughness:.08,metalness:.6,envMapIntensity:1.6}),0,H.floor+.35,-15.2);pool.rotation.x=-Math.PI/2;
     this.athena();this.shafts()}
   athena(){ // the Varvakeion Athena, scanned in Athens (Scan the World, CC BY-NC-SA 4.0), painted gold and ivory as Phidias made the original
-    const S=this.A.scene,u={eye:{value:0}},k=.128;this.eyeGlow=0;
+    const S=this.A.scene,u={eye:{value:0}};this.eyeColor={value:new THREE.Color(.12,.6,1.25)};const k=.128;this.eyeGlow=0;
     for(const[w,h,y]of[[11.4,.9,-.45],[9.6,1.2,.6]]){const d=w*.72,p=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),this.marble);p.position.set(0,y,-25.5);S.add(p);const t=new THREE.Mesh(new THREE.BoxGeometry(w+.16,.14,d+.16),this.A.gold);t.position.set(0,y+h/2-.17,-25.5);S.add(t)}
     const m=new THREE.MeshStandardMaterial({color:0xffffff,metalness:1,roughness:.4,envMapIntensity:.95});
-    m.onBeforeCompile=s=>{s.uniforms.eye=u.eye;
+    m.onBeforeCompile=s=>{s.uniforms.eye=u.eye;s.uniforms.eyeC=this.eyeColor;
       s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute float skin;varying float sk;varying vec3 op;').replace('#include <begin_vertex>','#include <begin_vertex>\nsk=skin;op=position;');
-      s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying float sk;varying vec3 op;uniform float eye;')
+      s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying float sk;varying vec3 op;uniform float eye;uniform vec3 eyeC;')
         .replace('#include <color_fragment>','float iv=smoothstep(.42,.58,sk);diffuseColor.rgb=mix(vec3(.78,.42,.09),vec3(.62,.52,.38),iv);')
         .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(.4,.62,iv);').replace('#include <metalnessmap_fragment>','float metalnessFactor=mix(.8,0.,iv);')
         .replace('#include <emissivemap_fragment>',`totalEmissiveRadiance+=mix(vec3(.05,.024,.004),vec3(.03,.024,.015),iv);
-          if(op.z>28.){vec2 a=(op.xy-vec2(23.75,104.95))/vec2(1.15,.5),b=(op.xy-vec2(27.25,105.))/vec2(1.15,.5);float e=smoothstep(1.,.35,min(length(a),length(b)));totalEmissiveRadiance+=vec3(.12,.6,1.25)*e*eye;}`)};
+          if(op.z>28.){vec2 a=(op.xy-vec2(23.75,104.95))/vec2(1.15,.5),b=(op.xy-vec2(27.25,105.))/vec2(1.15,.5);float e=smoothstep(1.,.35,min(length(a),length(b)));totalEmissiveRadiance+=eyeC*e*eye;}`)};
     fetch(import.meta.env.BASE_URL+'athena.bin').then(r=>r.arrayBuffer()).then(b=>{const d=new DataView(b),nv=d.getUint32(0,true),ni=d.getUint32(4,true),s=d.getFloat32(8,true),q=new Uint16Array(b,12,nv*4),P=new Float32Array(nv*3),K=new Float32Array(nv),g=new THREE.BufferGeometry();
       for(let i=0;i<nv;i++){for(let a=0;a<3;a++)P[i*3+a]=q[i*4+a]*s;K[i]=q[i*4+3]/65535}
       g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('skin',new THREE.BufferAttribute(K,1));g.setIndex(new THREE.BufferAttribute(new Uint32Array(b,12+nv*8,ni),1));g.computeVertexNormals();
