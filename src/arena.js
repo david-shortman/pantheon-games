@@ -44,7 +44,7 @@ export class Arena{
     this.fires=[[-6.6,-5.6],[6.6,-5.6]].map(([x,z])=>this.brazier(x,z));
     const rt=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType,samples:4});
     this.composer=new EffectComposer(R,rt);this.hallScene=S;this.composer.addPass(this.pass=new RenderPass(S,this.camera));
-    this.bloom=new UnrealBloomPass(new THREE.Vector2(4,4),.38,.55,1);this.composer.addPass(this.bloom);this.composer.addPass(new OutputPass());
+    this.bloom=new UnrealBloomPass(new THREE.Vector2(4,4),.38,.55,1);const hp=this.bloom.materialHighPassFilter;hp.fragmentShader=hp.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );','vec4 texel = texture2D( tDiffuse, vUv );\nif(any(equal(floatBitsToUint(texel.rgb)&0x7f800000u,uvec3(0x7f800000u))))texel=vec4(0.,0.,0.,1.); // one NaN pixel would blur into a huge black square');this.composer.addPass(this.bloom);this.composer.addPass(new OutputPass());
     addEventListener('resize',()=>this.resize());this.resize();
     this.clock=performance.now();R.setAnimationLoop(()=>this.frame());
   }
@@ -58,7 +58,7 @@ export class Arena{
   lens(w,h){const pr=this.renderer.getPixelRatio();this.camera.aspect=w/h;const F=this.fov??40;this.camera.fov=w/h<1.5?Math.min(85,F*1.5/(w/h)):F;this.baseFov=this.camera.fov;this.camera.updateProjectionMatrix();this.px.value=h*pr/2/Math.tan(this.camera.fov*Math.PI/360)}
   frame(){
     this.before?.();
-    if(this.frozen!=null){this.clock=performance.now();this.composer.render(0);this.gaze?.after();return}
+    if(this.frozen!=null){const n=performance.now(),d=Math.min(.05,(n-this.clock)/1000);this.clock=n;if(this.side){this.side(d);this.flash.value*=Math.exp(-d*6);this.bolt.intensity=this.flash.value*9}this.composer.render(0);if(!this.side)this.gaze?.after();return}
     const now=performance.now(),raw=now-this.clock,dt=Math.min(.05,raw/1000);this.govern(raw);this.clock=now;this.time.value+=dt;const t=this.time.value;
     this.flash.value*=Math.exp(-dt*6);this.hype.value+=(this.hypeTarget-this.hype.value)*dt*2;this.trauma=Math.max(0,this.trauma-dt*1.5);
     for(const f of[...this.tickers])if(f(dt,t)===false)this.tickers.delete(f);

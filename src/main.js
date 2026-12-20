@@ -1,6 +1,6 @@
 import '@fontsource/cinzel/700.css';import '@fontsource/cinzel/900.css';import '@fontsource/alegreya-sans/500.css';import '@fontsource/alegreya-sans/700.css';import './style.css';
 import * as THREE from 'three';import {Chess} from 'chess.js';
-import {Arena,marbleTexture} from './arena.js';import {PieceFactory,GODS} from './pieces.js';import {FX,ease} from './fx.js';import {Sound} from './audio.js';import {Engine} from './engine.js';import {Wheel,GAMES} from './wheel.js';import {Run} from './sisyphus.js';import {Arcade} from './arcade.js';import {Portal} from './portal.js';import {Pad,DIR} from './pad.js';import {HallLooks} from './hall-looks.js';import {Qte} from './qte.js';import {Cat} from './cat.js';import {Aphrodite} from './aphrodite.js';import positions from './positions.json';
+import {Arena,marbleTexture} from './arena.js';import {PieceFactory,GODS} from './pieces.js';import {FX,ease} from './fx.js';import {Sound} from './audio.js';import {Engine} from './engine.js';import {Wheel,GAMES} from './wheel.js';import {Run} from './sisyphus.js';import {Arcade} from './arcade.js';import {Portal} from './portal.js';import {Pad,DIR} from './pad.js';import {HallLooks} from './hall-looks.js';import {Qte} from './qte.js';import {Cat} from './cat.js';import {Aphrodite} from './aphrodite.js';import {Roller} from './roller.js';import {Voice} from './voice.js';import positions from './positions.json';
 const $=s=>document.querySelector(s),store={get:(k,d)=>{try{return JSON.parse(localStorage['gods.'+k])??d}catch{return d}},set:(k,v)=>{localStorage['gods.'+k]=JSON.stringify(v)}};
 await Promise.all(['700 40px Cinzel','900 40px Cinzel'].map(f=>document.fonts.load(f)));
 const LIMITS=[60,120,180,180]; // seconds on the clock for mate in 1, 2, 3, 4
@@ -169,16 +169,16 @@ stage.addEventListener('pointermove',e=>{const tip=$('#tip');if(!['you','foe'].i
   if(p){const[a,b]=GODS[p.userData.c][p.userData.t];tip.innerHTML=`<b>${a}</b> ${b}`;}tip.classList.toggle('on',!!p)});
 // host-only shortcuts, deliberately not shown on screen
 stage.addEventListener('pointerleave',()=>{showHover(null);$('#tip').classList.remove('on')});
-const keys={v(){top=!top;if(['you','foe','busy'].includes(S.phase))cam(home(),900)},m(){snd.setMuted(!snd.muted)},E(){surprise()},A(){visit()},f(){if(document.fullscreenElement){byKey=true;document.exitFullscreen()}else document.documentElement.requestFullscreen().then(()=>navigator.keyboard?.lock?.(['Escape'])).catch(()=>{})},Q:hub};
+const keys={v(){top=!top;if(['you','foe','busy'].includes(S.phase))cam(home(),900)},m(){snd.setMuted(!snd.muted)},E(){surprise()},r(){rollIt()},A(){visit()},f(){if(document.fullscreenElement){byKey=true;document.exitFullscreen()}else document.documentElement.requestFullscreen().then(()=>navigator.keyboard?.lock?.(['Escape'])).catch(()=>{})},Q:hub};
 let byKey=false;const quit=$('#quit');
 /* Esc freezes everything and asks. Esc again, or Keep playing, carries on from the same instant. */
-function askLeave(){if(quit.open||$('#promo').open||S.phase==='hub')return;if(S.phase==='over'&&!$('#end').classList.contains('hide'))return hub();A.pause(true);snd.c?.suspend();quit.showModal()}
+function askLeave(){if(roller.active||quit.open||$('#promo').open||S.phase==='hub')return;if(S.phase==='over'&&!$('#end').classList.contains('hide'))return hub();A.pause(true);snd.c?.suspend();quit.showModal()}
 function carryOn(){if(A.frozen==null)return;A.pause(false);snd.c?.resume()}
 quit.addEventListener('close',carryOn);$('#stayBtn').onclick=()=>quit.close();$('#leaveBtn').onclick=()=>{quit.close();carryOn();hub()};
 // browsers that keep Esc for leaving full screen still get the question
 document.addEventListener('fullscreenchange',()=>{if(document.fullscreenElement)return;if(!byKey)askLeave();byKey=false});
 addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||e.repeat||quit.open)return;if(e.key==='Escape'&&!$('#promo').open){e.preventDefault();return askLeave()}const d=DIR[{ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'}[e.key]],m=d&&e.isTrusted&&pad.on.menu();if(m){e.preventDefault();return pad.move(m,d)}keys[e.key]?.()});
-$('#spinBtn').onclick=()=>challenge();for(const g of GAMES){const b=document.createElement('button');b.textContent=g.title??g.name;b.onclick=()=>challenge(g);$('#picks').append(b)}$('#hubBtn').onclick=hub;
+$('#spinBtn').onclick=()=>{if(!roller.active)challenge()};for(const g of GAMES){const b=document.createElement('button');b.textContent=g.title??g.name;b.onclick=()=>{if(!roller.active)challenge(g)};$('#picks').append(b)}$('#hubBtn').onclick=hub;
 /* the restless dead: cheers while your mate is alive, mostly boos and hisses once you have lost it */
 let heckle=A.now()+9000;A.tickers.add(()=>{const n=A.now();if(n<heckle)return;heckle=n+6000+Math.random()*8000;if(!['you','foe'].includes(S.phase))return;
   const r=Math.random(),v=.35+Math.random()*.3;if(r<(S.mate?.6:.15)){snd.play('eerieCheer',v);A.hype.value=Math.max(A.hype.value,.6)}else snd.play(Math.random()<.5?'boo':'hissing',v)});
@@ -212,6 +212,25 @@ const dueIn=c=>Math.random()<c?between(3,14):0,playing=()=>S.phase==='you'||S.ph
 A.tickers.add(()=>{if(venus.on&&venus.stripCam&&run.phase!=='run'){venus.stop();run.lift=0}}); // dying or finishing ends the daydream
 A.tickers.add(dt=>{if(!playing()||venus.on||run.raid)return;S.due??=dueIn(CHANCE);S.visit??=dueIn(VENUS);if(S.due>0&&(S.due-=dt)<=0){S.due=0;surprise(true)}if(S.visit>0&&(S.visit-=dt)<=0){S.visit=0;visit(true)}});
 
+/* ---------- "roll it!": a d24 for the real game on the table ---------- */
+const roller=new Roller(A,snd,{hide:()=>[...men.values(),wheel.group,arcade.group,portal.group,marks,hover,hoverEdge,cat.root,venus.root],needsCount:()=>S.phase==='run'||S.phase==='mino'||S.phase==='you'});
+let wish=0;function rollIt(){wish=performance.now()+12000;tryRoll()}
+// if this is an awkward moment (a menu pop-up, or halfway through the portal), it happens as soon as it can
+function tryRoll(){if(!wish)return;if(performance.now()>wish){wish=0;return}if(roller.active){wish=0;return}if(A.frozen==null&&!portal.live&&!$('#promo').open){wish=0;roller.start()}else setTimeout(tryRoll,250)}
+/** A spoken move: find the one legal move it can mean, lift the piece so everyone sees it, then play it. Returns true once dealt with. */
+const PNAME={k:'king',q:'queen',r:'rook',b:'bishop',n:'knight',p:'pawn'};
+function sayMove(c,done){if(S.phase!=='you')return true;const all=S.g.moves({verbose:true}),fit=c.castle?all.filter(m=>c.castle==='k'?m.isKingsideCastle():m.isQueensideCastle()):all.filter(m=>m.to===c.to&&(!c.from||m.from===c.from)&&(!c.piece||m.piece===c.piece)),from=[...new Set(fit.map(m=>m.from))];
+  if(!done)return false; // wait for the end of the sentence
+  if(from.length!==1){const what=c.piece==='?'?`something to ${c.to}`:c.castle?'castling':`${c.from??(c.piece?PNAME[c.piece]:'something')} to ${c.to}`;snd.play('deny');whisper(from.length?`Which one? Say where it starts, like “${from[0]} to ${c.to}”.`:`I heard “${what}”. ${c.piece==='?'?'Which piece?':'That is not a legal move.'}`,2600);return true}
+  const m=fit.find(x=>x.promotion===(c.promo??'q'))??fit[0],id=S.id;if(S.sel!==m.from)select(m.from);fx.wait(420).then(()=>{if(id===S.id&&S.phase==='you'&&S.sel===m.from&&A.frozen==null)play({from:m.from,to:m.to,promotion:m.promotion})});return true}
+const ARROWS=['up','left','down','right'];
+function onSay(mode,c,done){let ok=true;if(mode==='roll')c==='spin'?$('#spinBtn').click():rollIt();else if(mode==='chess')ok=sayMove(c,done);else if(mode==='run')run.press(c);else if(qte.active)qte.input(ARROWS[c]);else{arcade.game.press(c);arcade.game.release(c);arcade.lean=c;arcade.leanT=.16}
+  if(ok){mic.classList.remove('heard');void mic.offsetWidth;mic.classList.add('heard')}return ok}
+// "Roll it" and "Spin" only count on the home screen; each game has its own few words
+const mic=$('#mic'),SAY={roll:'Shout “Spin!” or “Roll it!”',chess:'Say “Knight to F3” or “G1 to F3”',run:'Say “Left, Right, Jump, Slide”',dirs:'Say “Up, Down, Left, Right”'};
+const voice=new Voice(onSay,s=>mic.className=s,()=>roller.active||A.frozen!=null||$('#promo').open?null:qte.active?'dirs':S.phase==='hub'?'roll':S.phase==='you'?'chess':S.phase==='run'&&run.phase==='run'?'run':S.phase==='mino'&&arcade.phase==='play'?'dirs':null);voice.start();
+function micLabel(){const p=S.phase,k=p==='hub'?'roll':['you','foe','busy','promo','cat'].includes(p)?'chess':p==='run'?'run':p==='mino'?'dirs':null,t=voice.state==='on'?SAY[qte.active?'dirs':k]??'':k!=='roll'?'':{blocked:'Microphone is blocked',asking:'Allow the microphone to play by voice'}[voice.state]??'';if(mic.textContent!==t)mic.textContent=t}
+
 /* ---------- controller ---------- */
 let cur='e2';const own=s=>S.g?.get(s)?.color==='w',open=d=>d.open&&d;
 const board={
@@ -227,14 +246,14 @@ let pad;pad=new Pad({board:()=>['you','foe','busy','intro'].includes(S.phase)&&A
 /* the controls that matter right now, in the words of whatever is in the player's hands */
 const keyBar=$('#keys');let shown='';
 function hints(){const n=pad.names,P=pad.active,m=pad.on.menu(),h=[],dlg=open(quit)||open($('#promo'));
-  if(m){if(m.id!=='end')h.push([P?'✥':'← →','Move']);h.push([P?n.a:'Enter',m.id==='end'?'Done':'Select','a']);if(m.id==='quit')h.push([P?n.b:'Esc','Keep playing']);else if(m.id==='promo')h.push([P?n.b:'Esc','Cancel']);else if(m.id==='ready')h.push([P?n.b:'Esc','Leave'])}
-  else if(S.phase==='run'){h.push(...(P?[['◀ ▶','Dodge'],[n.a,'Jump','a'],[n.b,'Duck']]:[['← →','Dodge'],['↑','Jump'],['↓','Duck']]),[P?n.plus:'Esc','Pause'])}
+  if(m){if(m.id==='hub')h.push([P?'X':'R','Roll it']);if(m.id!=='end')h.push([P?'✥':'← →','Move']);h.push([P?n.a:'Enter',m.id==='end'?'Done':'Select','a']);if(m.id==='quit')h.push([P?n.b:'Esc','Keep playing']);else if(m.id==='promo')h.push([P?n.b:'Esc','Cancel']);else if(m.id==='ready')h.push([P?n.b:'Esc','Leave'])}
+  else if(S.phase==='run'){h.push(...(P?[['◀ ▶','Dodge'],[n.a,'Jump','a'],[n.b,'Slide']]:[['← →','Dodge'],['↑','Jump'],['↓','Slide']]),[P?n.plus:'Esc','Pause'])}
   else if(S.phase==='mino')h.push([P?'✥':'← ↑ ↓ →','Move'],[P?n.plus:'Esc','Pause']);
   else if(['you','foe','busy'].includes(S.phase)){if(P)h.push(['✥','Move'],[n.a,S.sel?'Place':'Pick up','a'],...(S.sel?[[n.b,'Put down']]:[]),[`${n.l} ${n.r}`,S.sel?'Next move':'Next piece'],[n.plus,'Pause']);else h.push(['Click','a piece, then a square'],['Esc','Pause'])}
   if(qte.active&&!m)h.length=0;const k=JSON.stringify(h)+(dlg?dlg.id:'');if(k===shown)return;shown=k;(dlg||$('#ui')).append(keyBar); // an open dialog covers the page, so the bar moves inside it
   keyBar.replaceChildren(...h.map(([a,b,c])=>{const s=document.createElement('span');const e=document.createElement('kbd');e.textContent=a;if(c)e.className=c;s.append(e,b);return s}))}
-pad.on.hints=hints;pad.on.qte=()=>qte.active&&A.frozen==null?qte:null;pad.on.surprise=surprise;pad.on.visit=visit;pad.on.vec=v=>{const live=arcade.phase==='play'&&A.frozen==null&&!qte.active;if(live)arcade.game.aim(v);return live};A.before=()=>pad.tick();
+pad.on.hints=hints;pad.on.roll=rollIt;pad.on.rolling=()=>roller.active?roller:null;pad.on.qte=()=>qte.active&&A.frozen==null?qte:null;pad.on.surprise=surprise;pad.on.visit=visit;pad.on.vec=v=>{const live=arcade.phase==='play'&&A.frozen==null&&!qte.active;if(live)arcade.game.aim(v);return live};A.before=()=>{pad.tick();micLabel()};
 let padOn=false;A.tickers.add(()=>{const v=pad.active&&S.phase==='you';if(v){showHover(cur,own(cur)||!!S.sel&&S.legal.has(cur));hov=cur;const p=men.get(cur),tip=$('#tip');if(p){const[a,b]=GODS[p.userData.c][p.userData.t];tip.innerHTML=`<b>${a}</b> ${b}`}tip.classList.toggle('on',!!p)}else if(padOn){showHover(null);$('#tip').classList.remove('on')}padOn=v});
 engine.ready.then(()=>{if(!engine.full)console.warn('Lite engine in use: run through npm start for full strength')});
 A.camPos.set(0,7,21);hub();cam(CAM.hub,3000,ease.out);
-if(import.meta.env.DEV)window.__g={get S(){return S},play,begin,positions,engine,A,fx,men,hub,challenge,cam,CAM,wheel,snd,finish,pick,overtime,run,games,arcade,portal,pad,qte,cat,venus,surprise,visit,startLevel,get cur(){return cur}};
+if(import.meta.env.DEV)window.__g={get S(){return S},play,begin,positions,engine,A,fx,men,hub,challenge,cam,CAM,wheel,snd,finish,pick,overtime,run,games,arcade,portal,pad,qte,cat,venus,roller,voice,rollIt,surprise,visit,startLevel,get cur(){return cur}};

@@ -83,6 +83,8 @@ export class Sound{
   scratch(){const t=this.c.currentTime,o=this.out(1.1,.1);this.hiss('bandpass',900,4200,3,t,.02,.9,.09,o);this.hiss('bandpass',4400,500,3,t+.11,.01,1,.16,o);this.tone('sawtooth',700,90,t+.1,.005,.3,.18,o)}
   ting(){const t=this.c.currentTime,o=this.lobby(1.1);for(const[f,a]of[[2637,.6],[3951,.35],[5274,.25],[7902,.12]])this.tone('sine',f,f,t,.002,a,1.3,o)}
   shimmer(){const t=this.c.currentTime,o=this.lobby(.5);for(let i=0;i<34;i++){const f=1047*2**([0,2,4,7,9][i%5]/12+Math.floor(i/5)*.28);this.tone('sine',f,f,t+i*.058,.004,.22,.7,o)}this.hiss('bandpass',500,3200,.8,t+.7,.5,.3,.8,o)}
+  crash1(v=1){const t=this.c.currentTime,o=this.out(v,.5);this.hiss('lowpass',1500,90,.7,t,.002,.9,.5,o);this.tone('sine',95,30,t,.002,.8,.5,o);for(let i=0;i<4;i++)this.tone('triangle',rnd(1500,700),rnd(600,300),t+i*.02,.001,.25,.08,o)}
+  drumroll(){const o=this.out(.6,.3);for(let i=0;i<26;i++){const t=this.c.currentTime+i*.042;this.tone('sine',170,90,t,.002,.2+i*.02,.06,o);this.hiss('bandpass',1800,1200,.8,t,.001,.12+i*.012,.04,o)}}
   strain(){const t=this.c.currentTime,o=this.out(1.2,.2);this.voice(210,330,t,.5,[420,900],.8,o)}
   toot(){const t=this.c.currentTime,o=this.out(1.3,.2);for(let i=0;i<9;i++)this.tone('sawtooth',150-i*7,120-i*6,t+i*.028,.003,.5,.03,o);this.tone('sine',300,900,t+.05,.01,.5,.25,o)}
   portal(){const t=this.c.currentTime,o=this.out(.9,1);this.tone('sine',46,92,t,.5,.9,1.8,o);this.tone('sawtooth',55,220,t,.6,.16,1.4,o);this.tone('sawtooth',55.6,223,t,.6,.16,1.4,o);this.hiss('bandpass',240,2600,1.6,t,.7,.55,1.5,o);for(let i=0;i<16;i++)this.tone('triangle',rnd(1900,500),rnd(400,200),t+.15+i*.05,.002,.1,.14,o)}

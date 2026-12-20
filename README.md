@@ -9,6 +9,10 @@ Party minigame hub. SPIN lets a 3D wheel pick the game, or pick one with the but
 
 Controllers: plug in and press a button. Stick or d-pad moves, A (or the bottom button) chooses, B goes back, + pauses. In chess, L and R hop between pieces or moves. On the mountain, A also jumps and B ducks. `npm start` runs tools/pad/wake.swift, which a Switch 2 Pro Controller needs over USB.
 
+**Roll it!** Shout "roll it" on the main menu (or press `R`, or X on a controller, at any time) and a marble d24 comes through the roof with a fair roll for the game on your table. Listening needs `npm start` on a computer that has the Parakeet model [Handy](https://handy.computer) downloads (parakeet-unified-en-0.6b; or point `PANTHEON_VOICE_MODEL` at another [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) model). Handy itself need not be running. Sound is transcribed on that computer, in memory, and never saved (tools/voice-server.js). The die is src/d24.js, the show is src/roller.js.
+
+**Play by voice.** On the home screen, shout "spin" or "roll it". In chess say "knight to F3" or "G1 to F3"; in Sisyphus "left, right, jump, slide"; in Minotaur "up, down, left, right". The words each game knows are in src/spoken.js, the listening is src/voice.js, and `node tools/voice-test.mjs <folder>` measures how well they are heard.
+
 `Esc` pauses any game and asks before leaving.
 
 Host shortcuts (not shown on screen): `F` full screen, `M` mute, `V` overhead view, `Shift+Q` abandon and go back to the wheel, `Shift+E` (or L and R together) set off this game's surprise.
