@@ -7,7 +7,7 @@ Party minigame hub. SPIN lets a 3D wheel pick the game, or pick one with the but
     npm install   # first time only
     npm start     # opens http://localhost:5199, works offline
 
-Controllers: plug in and press a button. Stick or d-pad moves, A (or the bottom button) chooses, B goes back, + pauses. In chess, L and R hop between pieces or moves. On the mountain, A also jumps and B ducks. `npm start` runs tools/pad/wake.swift, which a Switch 2 Pro Controller needs over USB.
+Controllers: plug in and press a button. Stick or d-pad moves, A (or the bottom button) chooses, B goes back, + pauses. In chess, L and R hop between pieces or moves. On the mountain, A also jumps and B ducks. `npm start` runs tools/pad/wake.swift, which a Switch 2 Pro Controller needs over USB. Wireless Switch 2 Pro (Chrome only, since macOS cannot pair it): click **Connect controller** on the main menu, hold the controller's sync button until the lights sweep, and pick it from Chrome's list (src/ble-pad.js).
 
 **Roll it!** Shout "roll it" on the main menu (or press `R`, or X on a controller, at any time) and a marble d24 comes through the roof with a fair roll for the game on your table. Listening needs `npm start` on a computer that has the Parakeet model [Handy](https://handy.computer) downloads (parakeet-unified-en-0.6b; or point `PANTHEON_VOICE_MODEL` at another [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) model). Handy itself need not be running. Sound is transcribed on that computer, in memory, and never saved (tools/voice-server.js). The die is src/d24.js, the show is src/roller.js.
 

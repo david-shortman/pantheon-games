@@ -58,3 +58,5 @@ dialog #keys{color:var(--marble)}@media(max-width:800px){#keys{display:none}}
 #mic{z-index:3;position:fixed;left:1.4em;bottom:1.15em;font-size:1.05em;text-shadow:0 0 .4em #000;display:flex;align-items:center;gap:.5em}#mic:empty{display:none}#mic.heard::before{animation:heard .45s ease-out}@keyframes heard{from{transform:scale(2.6)}}#mic::before{content:'';width:.65em;height:.65em;border-radius:50%;background:#7fe060;box-shadow:0 0 .6em #7fe060}#mic.blocked::before{background:#ff5a3c;box-shadow:none}@media(max-width:800px){#mic{display:none}}
 /* baby mode */
 #clock.calm{font-size:2.1em;color:#ffc8e0}#levels [data-level=baby]{border-color:#ff9cc8a0;border-radius:1.6em}#levels [data-level=baby] b{color:#ffb4d4}#levels [data-level=baby].on{background:#ff9cc8;border-color:#fff;box-shadow:0 0 1.5em #ff9cc870}#levels [data-level=baby].on b{color:#4a1230}
+
+#btPad{pointer-events:auto;z-index:20;position:fixed;right:1.4em;top:1.1em;font:inherit;font-size:.95em;padding:.45em .9em;border-radius:2em;background:#0008;color:#f3e6c4;border:1px solid #f3e6c455;cursor:pointer}#btPad:hover,#btPad:focus-visible{border-color:#f3e6c4;background:#000a}#btPad.hide{display:none}
