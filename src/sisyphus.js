@@ -3,11 +3,11 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {Hero,pancake,boulder,hand,goat,spear,root,wings,rock,paint,limb,mesh} from './sisyphus-cast.js';
-import {ease} from './fx.js';import {MOOD,SCENERY,groundColor,coat,throwable,ringColor,arch,dress} from './sisyphus-looks.js';
+import {ease} from './fx.js';import {bonnet} from './nursery.js';import {MOOD,SCENERY,groundColor,coat,throwable,ringColor,arch,dress} from './sisyphus-looks.js';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),rnd=(a=1,b=0)=>b+Math.random()*(a-b),clamp=THREE.MathUtils.clamp,lerp=THREE.MathUtils.lerp,smooth=THREE.MathUtils.smoothstep,pickOf=a=>a[Math.random()*a.length|0];
 /** pace: running speed; gap: time between obstacles; mix: how early the tricky ones appear; forgive: two hits within this many seconds and you are flat. */
 const SLIDE=.75; // seconds on the ground per slide, however long the button is held; a jump cuts it short
-const LEVELS={easy:{pace:.86,gap:1.32,mix:-.25,forgive:7},medium:{pace:1,gap:1,mix:0,forgive:15},hard:{pace:1.16,gap:.87,mix:.22,forgive:30,tricks:1}};let L_=LEVELS.medium;
+const LEVELS={baby:{pace:.6,gap:1.75,mix:0,forgive:1.2,safe:1},easy:{pace:.86,gap:1.32,mix:-.25,forgive:7},medium:{pace:1,gap:1,mix:0,forgive:15},hard:{pace:1.16,gap:.87,mix:.22,forgive:30,tricks:1}};let L_=LEVELS.medium;
 const TIME=30,LANE=2.2,R=2.3,L=60,TOP=9,PITCH=.225,G=27,JUMP=8.5; // seconds, lane width, boulder radius, tile length, summit edge, slope, gravity, jump speed
 const dist=t=>L_.pace*(13*t+.15*t*t),speedAt=t=>L_.pace*(13+.3*t);
 const ground=(x,z)=>{const a=Math.abs(x),k=Math.PI*2/L,n=Math.sin(z*k*5+x*.9)*.5+Math.sin(z*k*9-x*1.7)*.3+Math.sin(z*k*2+x*.4)*.6;return a<3.9?.03*n*smooth(a,2.8,3.9):smooth(a,3.9,6.4)*(1.5+n*.8)-smooth(a,8.5,20)*(13+n*2)};
@@ -34,10 +34,10 @@ export class Run{
   tile(m){const T=new THREE.Group(),g=new THREE.PlaneGeometry(46,L,58,L).rotateX(-Math.PI/2).toNonIndexed(),p=g.attributes.position,c=new Float32Array(p.count*3),k=new THREE.Color();
     for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i)-L/2;p.setXYZ(i,x,ground(x,z),z)} // tile runs from z=0 (uphill edge) to -L
     for(let i=0;i<p.count;i+=3){const x=(p.getX(i)+p.getX(i+1)+p.getX(i+2))/3,y=(p.getY(i)+p.getY(i+1)+p.getY(i+2))/3,a=Math.abs(x),rut=Math.min(Math.abs(a-1.1),9);
-      groundColor(m,k,a,y,rut);for(let j=0;j<3;j++)k.toArray(c,(i+j)*3)}
+      groundColor(m,k,a,y,rut,x,(p.getZ(i)+p.getZ(i+1)+p.getZ(i+2))/3);for(let j=0;j<3;j++)k.toArray(c,(i+j)*3)}
     g.setAttribute('color',new THREE.BufferAttribute(c,3));g.computeVertexNormals();const land=new THREE.Mesh(g,rock);land.receiveShadow=true;T.add(land);
     const stuff=[],put=(g,x,z,s=1,dy=0)=>stuff.push(g.rotateY(rnd(6)).scale(s,s,s).translate(x,ground(x,z)+dy,z)),side=(a,b)=>rnd(b,a)*(Math.random()<.5?-1:1);
-    const stone=()=>{const g=new THREE.IcosahedronGeometry(1,1),q=g.attributes.position;for(let i=0;i<q.count;i++){const f=1+.2*Math.sin(q.getX(i)*5+q.getY(i)*3)*Math.sin(q.getZ(i)*4);q.setXYZ(i,q.getX(i)*f,q.getY(i)*f*.75,q.getZ(i)*f)}return paint(g,pickOf({easy:[0xe0a8c4,0xc8b0e0,0xf0c8b0],medium:[0x8f7a69,0x7b6a60,0xa08872],hard:[0x3a2a2e,0x2a1d22,0x4a3234]}[m]))};
+    const stone=()=>{const g=new THREE.IcosahedronGeometry(1,1),q=g.attributes.position;for(let i=0;i<q.count;i++){const f=1+.2*Math.sin(q.getX(i)*5+q.getY(i)*3)*Math.sin(q.getZ(i)*4);q.setXYZ(i,q.getX(i)*f,q.getY(i)*f*.75,q.getZ(i)*f)}return paint(g,pickOf({baby:[0xf4c0d4,0xb8d8f4,0xf8e4b0],easy:[0xe0a8c4,0xc8b0e0,0xf0c8b0],medium:[0x8f7a69,0x7b6a60,0xa08872],hard:[0x3a2a2e,0x2a1d22,0x4a3234]}[m]))};
     for(let i=0;i<34;i++)put(stone(),side(4.6,11),-rnd(L-1,1),rnd(1.1,.2));for(let i=0;i<26;i++)put(stone(),side(0,3.6),-rnd(L-1,1),rnd(.1,.04));
     if(m!=='medium')for(const[make,a,b,n,s0,s1]of SCENERY[m])for(let i=0;i<n;i++)put(make(),side(a,b),-rnd(L-2,2),rnd(s1,s0));
     else{for(let i=0;i<13;i++){const x=side(5.6,10),z=-rnd(L-2,2),h=rnd(5,2.8);put(mergeGeometries([paint(new THREE.CylinderGeometry(.1,.14,.8,6),0x4a3020),paint(new THREE.ConeGeometry(.55,h,8).translate(0,h/2+.3,0),0x2f4a30),paint(new THREE.ConeGeometry(.42,h*.6,8).translate(.04,h*.62+.4,0),0x3d5c38)]),x,z)}
@@ -61,12 +61,15 @@ export class Run{
 
   /* ---------- course ---------- */
   setLevel(l){L_=LEVELS[l];this.setMood(l)}
+  /** Bonnets on (or off) for the tourist and Sisyphus. */
+  bonnets(){const on=this.mood==='baby';for(const[h,c]of[[this.hero,0xf48fb4],[this.sis,0x78c0ee]]){if(!h)continue;if(on&&!h.bonnet){h.bonnet=bonnet(.3,c);h.bonnet.position.set(0,.235,.03);h.bonnet.rotation.y=Math.PI;h.j.head.add(h.bonnet)}if(h.bonnet)h.bonnet.visible=on;if(h.j.hat)h.j.hat.visible=!on}}
   /** Change the whole mountain's look. Scenery for each mood is built once, the first time it is wanted. */
   setMood(m){if(m===this.mood)return;this.mood=m;const D=MOOD[m],{hemi,sun,rim}=this.lamps,set=this.sets[m]??=[0,1,2].map(()=>this.tile(m));for(const k in this.sets)for(const T of this.sets[k])T.visible=false;this.tiles=set;
-    this.skyU.c.value.forEach((c,i)=>c.copy(D.sky[i]));this.seaU.a0.value.copy(D.cloud[0]);this.seaU.a1.value.copy(D.cloud[1]);this.scene.fog.color.setHex(D.fog);hemi.color.setHex(D.hemi[0]);hemi.groundColor.setHex(D.hemi[1]);hemi.intensity=D.hemi[2];sun.color.setHex(D.sun[0]);sun.intensity=D.sun[1];rim.color.setHex(D.rim[0]);rim.intensity=D.rim[1];this.far.children.forEach((f,i)=>f.material.color.setHex(D.far[i]));coat(this.rock,m)}
+    this.skyU.c.value.forEach((c,i)=>c.copy(D.sky[i]));this.seaU.a0.value.copy(D.cloud[0]);this.seaU.a1.value.copy(D.cloud[1]);this.scene.fog.color.setHex(D.fog);hemi.color.setHex(D.hemi[0]);hemi.groundColor.setHex(D.hemi[1]);hemi.intensity=D.hemi[2];sun.color.setHex(D.sun[0]);sun.intensity=D.sun[1];rim.color.setHex(D.rim[0]);rim.intensity=D.rim[1];this.far.children.forEach((f,i)=>f.material.color.setHex(D.far[i]));coat(this.rock,m);this.bonnets()}
   course(){const out=[],add=(t,type,lane)=>out.push({t,d:dist(t),type,lane,on:false}),L3=[-1,0,1],shuf=a=>[...a].sort(()=>Math.random()-.5);let t=2.5,last='';
     // the first three each teach one answer
     for(const k of shuf(['spear','root','owl'])){if(k==='spear')add(t,k,0);else L3.forEach(l=>add(t,k,l));out.at(-1).teach=k;t+=1.75}
+    if(L_.safe){let k='';while(t<TIME-1.5){k=pickOf(['spear','goat','root'].filter(q=>q!==k));add(t,k,pickOf(L3));t+=2.2}return out} // Baby: one thing at a time, in one lane
     while(t<TIME-.75){const p=clamp(t/TIME+L_.mix,0,1),[a,b,c]=shuf(L3);const deck=['s1','g1','root','owl',...(p>.25?['s2','g2','root','owl']:[]),...(p>.42?['s2r','so','gr','s2']:[]),...(p>.6?['mix','s2r','s2o']:[])].filter(k=>k!==last),k=last=pickOf(deck);
       ({s1:()=>{add(t,'spear',a);if(p>.2)add(t+.22,'spear',b)},g1:()=>{add(t,'goat',a);if(L_.tricks&&Math.random()<.7)out.at(-1).step=a===0?pickOf([-1,1]):-a},root:()=>L3.forEach(l=>add(t,'root',l)),owl:()=>{L3.forEach(l=>add(t,'owl',l));if(L_.tricks&&Math.random()<.45)for(const q of out.slice(-3))q.dive=true},s2:()=>{add(t,'spear',a);add(t,'spear',b)},g2:()=>{add(t,'goat',a);add(t,'spear',b)},
         s2r:()=>{add(t,'spear',a);add(t,'spear',b);add(t,'root',c)},s2o:()=>{add(t,'spear',a);add(t,'goat',b);add(t,'owl',c)},so:()=>{add(t,'spear',a);add(t,'owl',b);add(t,'owl',c)},gr:()=>{add(t,'goat',a);add(t,'root',b);add(t,'root',c)},mix:()=>{add(t,'root',a);add(t,'owl',b);add(t,'spear',c)}})[k]();
@@ -74,7 +77,7 @@ export class Run{
     return out}
   spawn(o){const mood=this.mood,plain=mood==='medium',m=o.m=o.type==='spear'?(plain?spear():throwable(mood)):o.type==='root'?(plain?root():arch(mood)):o.type==='goat'?goat():this.A.academy.makeOwl();if(o.type==='goat'||o.type==='owl')dress(m,o.type,mood);o.x=o.lane*LANE;o.on=true;m.visible=false;
     if(o.type==='owl'){wings(m);m.scale.setScalar(1.35);o.side=rnd(1,-1)}if(o.type==='goat'){m.rotation.y=Math.random()<.5?rnd(.5,-.5):Math.PI+rnd(.5,-.5);m.scale.setScalar(1.15)}
-    if(o.type==='spear'){m.rotation.set(rnd(.12,-.02),0,rnd(.12,-.12));const r=o.ring=new THREE.Mesh(new THREE.RingGeometry(.62,.92,36).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:new THREE.Color(...ringColor[mood]),transparent:true,depthWrite:false,fog:false}));r.position.y=.06;const f=new THREE.Mesh(new THREE.CircleGeometry(.6,30).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:{easy:0xff6ac0,medium:0x2a7cff,hard:0xff3010}[mood],transparent:true,opacity:.35,depthWrite:false,fog:false}));r.add(f);this.W.add(r)}
+    if(o.type==='spear'){m.rotation.set(rnd(.12,-.02),0,rnd(.12,-.12));const r=o.ring=new THREE.Mesh(new THREE.RingGeometry(.62,.92,36).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:new THREE.Color(...ringColor[mood]),transparent:true,depthWrite:false,fog:false}));r.position.y=.06;const f=new THREE.Mesh(new THREE.CircleGeometry(.6,30).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:{baby:0xf6cf6a,easy:0xff6ac0,medium:0x2a7cff,hard:0xff3010}[mood],transparent:true,opacity:.35,depthWrite:false,fog:false}));r.add(f);this.W.add(r)}
     this.W.add(m)}
   drop(o){o.m?.removeFromParent();o.ring?.removeFromParent();o.gone=true}
   moveObstacles(dt){const T=this.A.time.value;for(const o of this.list){if(o.gone)continue;const left=o.t-this.t,z=this.s-o.d;if(left>4.2)continue;if(!o.on)this.spawn(o);const m=o.m;
@@ -122,7 +125,7 @@ export class Run{
 
   /* ---------- flow ---------- */
   clear(){this.endRaid();this.lift=0;for(const o of this.list||[])this.drop(o);this.list=[];for(const p of this.parts||[])p.m.removeFromParent();this.parts=null;this.hero?.root.removeFromParent();this.sis?.root.removeFromParent();this.rock.scale.setScalar(1);this.ui.danger(0);this.snd.rumble(0);this.grace=0}
-  reset(){this.clear();this.id++;const h=this.hero=new Hero(true),z=this.sis=new Hero();this.W.add(h.root,z.root);this.flat.visible=false;this.flat.userData.settle();this.kick=0;this.act='push';Object.assign(this,{t:0,s:0,speed:0,danger:0,slow:1,h:{x:0,lane:0,y:0,vy:0,duck:0,trip:0}});this.W.rotation.x=-PITCH;this.rock.visible=true;this.hand.visible=false;this.shade.visible=false;this.gateway.visible=true;this.keys.clear();
+  reset(){this.clear();this.id++;const h=this.hero=new Hero(true),z=this.sis=new Hero();this.W.add(h.root,z.root);this.bonnets();this.flat.visible=false;this.flat.userData.settle();this.kick=0;this.act='push';Object.assign(this,{t:0,s:0,speed:0,danger:0,slow:1,h:{x:0,lane:0,y:0,vy:0,duck:0,trip:0}});this.W.rotation.x=-PITCH;this.rock.visible=true;this.hand.visible=false;this.shade.visible=false;this.gateway.visible=true;this.keys.clear();
     if(!this.athena&&this.A.hall.statue){const a=this.athena=this.A.hall.statue.clone();a.scale.setScalar(.3);a.position.set(26.36*.3+3,-40,34);a.rotation.y=Math.PI;this.scene.add(a)}this.rise=0;if(!this.ticking){this.ticking=true;this.A.tickers.add(dt=>{if(this.phase==='off'){this.ticking=false;return false}this.update(dt)})}}
   /** Ready screen: he is nearly at the top, and has no idea. */
   gate(portal=false){this.phase='gate';this.reset();this.push=0;this.W.updateWorldMatrix(true,false);this.eye=this.world(V(3.4,2.3,-9));this.look=this.world(V(-.3,.9,2));if(!portal)this.show()}
@@ -151,6 +154,7 @@ export class Run{
     if(k==='u'){if(h.y<.12&&h.vy<=0){h.vy=JUMP;h.duck=0;h.up=1;this.snd.play('hop');this.puff(h.x,.05,.2,4)}else h.want=this.t+.14}if(k==='d'){if(h.y>.05)h.vy=-16;h.duck=SLIDE;this.snd.play('slide')}}
   bonk(o){const h=this.h,T=this.A.time.value;this.snd.play('bonk');this.A.trauma=Math.max(this.A.trauma,.7);this.spark(V(h.x,1.3,-.3),30,[2,1.5,.5],{speed:5,up:4,s:.3});
     if(o.type==='goat'){this.snd.play('bleat',1);o.fly={v:V(rnd(4,-4),11,-6),w:V(rnd(12,-12),0,rnd(12,-12))}}else if(o.type==='owl'){this.snd.play('screech');o.fly={v:V(rnd(5,-5),9,-5),w:V(9,0,rnd(8,-8))};for(let i=0;i<8;i++)this.puff(h.x,1.5,-.4,1,{v:3,s:.25,col:0xd8c8a6})}else if(o.type==='root')this.puff(h.x,.4,-.2,6,{col:0x8fae4a,v:3});
+    if(L_.safe){this.grace=T+1;h.trip=.35;this.ui.whisper(pickOf(['Oopsie!','Whoopsie daisy!','Up you get!','So brave!']),1200);this.snd.play('boing',.8);return} // nobody gets flattened on Baby
     if(this.danger>0){this.smush();return} // a second hit before the first has worn off
     this.danger=1;this.grace=T+1.1;h.trip=.6;this.ui.whisper('One more hit and you’re flat!',2000);this.snd.play('boo',.5)}
 

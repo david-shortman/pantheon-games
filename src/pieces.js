@@ -1,5 +1,5 @@
 // Procedural pantheon. Every piece is two merged meshes: body (marble/obsidian) and trim (gold/ember bronze).
-import {setMaterials} from './hall-looks.js';import * as THREE from 'three';
+import {bonnet} from './nursery.js';import {setMaterials} from './hall-looks.js';import * as THREE from 'three';
 import {mergeGeometries,mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
 export const GODS={
@@ -120,13 +120,14 @@ const rim=(px,color,back)=>new THREE.ShaderMaterial({side:THREE.BackSide,uniform
     vec4 b=projectionMatrix*vec4(v.xy,v.z-${back.toFixed(2)},1.);p.z=b.z/b.w*p.w;gl_Position=p;}`,
   fragmentShader:'uniform vec3 c;void main(){gl_FragColor=vec4(c,1.);}'});
 const EDGE=rim(.0074,[.012,.014,.03],.17),RIMS={w:[rim(.0052,[.86,.86,.86],.14),EDGE],b:[rim(.0052,[.86,.03,.03],.14),EDGE]}; // white = yours, red = Athena's
+const HAT={p:[.8,.13],k:[1.72,.17],q:[1.5,.15],b:[1.28,.14]}; // bonnet height and size on Baby
 export class PieceFactory{
   constructor(marbleTex){
     const S=o=>new THREE.MeshStandardMaterial(o);
     this.mats={w:{body:S({color:0xe6dcc6,map:marbleTex,roughness:.72,envMapIntensity:.55}),trim:S({color:0xffc04a,metalness:1,roughness:.5,envMapIntensity:2.1})},
       b:{body:S({color:0x1c2230,roughness:.6,metalness:.05,envMapIntensity:1.3}),trim:S({color:0x4a9fd0,metalness:.7,roughness:.5,envMapIntensity:1.6,emissive:0x1a6aa8,emissiveIntensity:.18})}};
     this.burning=this.mats.b.trim.clone();this.burning.color.setHex(0x4aa8ff);this.burning.emissive.setHex(0x1466ff);this.burning.emissiveIntensity=1;
-    this.cache={};this.look='medium';const more=setMaterials(marbleTex);this.sets={medium:this.mats,...more};this.burns={medium:this.burning};for(const l in more)this.burns[l]=more[l].b.trim.clone();this.burns.easy.color.setHex(0xff5cc0);this.burns.easy.emissive.setHex(0xff2a90);this.burns.easy.emissiveIntensity=.5;
+    this.cache={};this.look='medium';const more=setMaterials(marbleTex);this.sets={medium:this.mats,...more};this.burns={medium:this.burning};for(const l in more)this.burns[l]=more[l].b.trim.clone();this.burns.easy.color.setHex(0xff5cc0);this.burns.easy.emissive.setHex(0xff2a90);this.burns.easy.emissiveIntensity=.5;this.burns.baby.emissive.setHex(0xf0a040);this.burns.baby.emissiveIntensity=.25;
   }
   geo(c,t){return this.cache[c+t]??=(()=>{const b=M[t](c);const body=mergeGeometries(b.body),trim=mergeGeometries(b.trim);let o=mergeGeometries([body,trim]);o.deleteAttribute('uv');o.deleteAttribute('normal');o=mergeVertices(o,1e-3);o.computeVertexNormals();return{body,trim,o}})()}
   make(c,t){
@@ -134,6 +135,7 @@ export class PieceFactory{
     for(const part of['body','trim']){const m=new THREE.Mesh(geo[part],c==='b'&&t==='k'&&part==='trim'?this.burns[this.look]:this.sets[this.look][c][part]);m.castShadow=m.receiveShadow=true;g.add(m)}
     for(const r of RIMS[c]){const m=new THREE.Mesh(geo.o,r);m.userData.rim=true;g.add(m)}
     g.rotation.y=c==='w'?-.35:Math.PI-.3;if(t==='r')g.rotation.y=0;if(t==='n')g.rotation.y=c==='w'?.75:Math.PI+.75;
+    if(this.look==='baby'&&HAT[t]){const[y,r,z=0]=HAT[t],b=bonnet(r,c==='w'?0xffffff:0xf8dc88,t==='p'||t==='k');b.position.set(0,y,z);g.add(b)}
     const hit=new THREE.Mesh(new THREE.CylinderGeometry(.3,.34,H[t]*.92,8),new THREE.MeshBasicMaterial());hit.position.y=H[t]*.46;hit.visible=false;g.add(hit);
     g.userData={c,t,h:H[t],hit};return g;
   }
